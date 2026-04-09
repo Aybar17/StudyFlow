@@ -85,6 +85,23 @@
             <div class="empty">Todavía no hay contenido extraído para este documento.</div>
         {% endif %}
 
+        <h2>Generación con IA</h2>
+        {% if not aiConfigured %}
+            <div class="empty">
+                Configura <code>OPENAI_API_KEY</code> en tu entorno para activar la generación de resúmenes y preguntas.
+            </div>
+        {% elseif documento.contenidoExtraido and documento.contenidoExtraido.textoExtraido %}
+            <div class="card">
+                <p class="meta">
+                    Esta acción generará un resumen y 5 preguntas tipo test a partir del texto extraído del PDF.
+                    Si ya existía contenido generado por IA, se reemplazará.
+                </p>
+                {{ include('documento/_generate_ai_form.html.twig') }}
+            </div>
+        {% else %}
+            <div class="empty">Necesitas un PDF con texto extraído antes de poder generar material con IA.</div>
+        {% endif %}
+
         <h2>Resúmenes generados</h2>
         {% if documento.resumenes is empty %}
             <div class="empty">No hay resúmenes asociados.</div>
@@ -94,7 +111,7 @@
                     <article class="card">
                         <h3>{{ resumen.titulo }}</h3>
                         <p class="meta">{{ resumen.tipoResumen }} · {{ resumen.fechaGeneracion|date('d/m/Y H:i') }}</p>
-                        <p>{{ resumen.contenido }}</p>
+                        <div class="text-preview">{{ resumen.contenido }}</div>
                     </article>
                 {% endfor %}
             </div>
@@ -104,26 +121,24 @@
         {% if documento.preguntas is empty %}
             <div class="empty">No hay preguntas asociadas.</div>
         {% else %}
-            <table>
-                <thead>
-                    <tr>
-                        <th>Enunciado</th>
-                        <th>Tipo</th>
-                        <th>Dificultad</th>
-                        <th>Respuesta correcta</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for pregunta in documento.preguntas %}
-                        <tr>
-                            <td>{{ pregunta.enunciado }}</td>
-                            <td>{{ pregunta.tipo }}</td>
-                            <td>{{ pregunta.dificultad }}</td>
-                            <td>{{ pregunta.respuestaCorrecta }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <div class="grid cards">
+                {% for pregunta in documento.preguntas %}
+                    <article class="card">
+                        <h3>Pregunta {{ loop.index }}</h3>
+                        <p>{{ pregunta.enunciado }}</p>
+                        <p class="meta">{{ pregunta.tipo }} · Dificultad {{ pregunta.dificultad }}</p>
+                        <div class="option-list">
+                            <div class="option {{ pregunta.respuestaCorrecta == 'A' ? 'correct' : '' }}"><strong>A.</strong> {{ pregunta.opcionA }}</div>
+                            <div class="option {{ pregunta.respuestaCorrecta == 'B' ? 'correct' : '' }}"><strong>B.</strong> {{ pregunta.opcionB }}</div>
+                            <div class="option {{ pregunta.respuestaCorrecta == 'C' ? 'correct' : '' }}"><strong>C.</strong> {{ pregunta.opcionC }}</div>
+                            <div class="option {{ pregunta.respuestaCorrecta == 'D' ? 'correct' : '' }}"><strong>D.</strong> {{ pregunta.opcionD }}</div>
+                        </div>
+                        {% if pregunta.respuestaCorrecta not in ['A', 'B', 'C', 'D'] %}
+                            <p class="meta">Respuesta correcta: {{ pregunta.respuestaCorrecta }}</p>
+                        {% endif %}
+                    </article>
+                {% endfor %}
+            </div>
         {% endif %}
     </section>
 {% endblock %}

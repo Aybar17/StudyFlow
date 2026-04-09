@@ -1,0 +1,4 @@
+<form method="post" action="{{ path('app_documento_generate_ai', {'id': documento.id}) }}">
+    <input type="hidden" name="_token" value="{{ csrf_token('generate_ai_documento_' ~ documento.id) }}">
+    <button type="submit">Generar resumen y preguntas con IA</button>
+</form>

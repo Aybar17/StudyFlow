@@ -4,9 +4,12 @@ namespace App\Controller;
 
 use App\Entity\ContenidoExtraido;
 use App\Entity\Documento;
+use App\Entity\Pregunta;
+use App\Entity\Resumen;
 use App\Entity\Usuario;
 use App\Form\DocumentoType;
 use App\Repository\DocumentoRepository;
+use App\Service\OpenAiStudyMaterialGenerator;
 use App\Service\PdfTextExtractor;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -28,6 +31,7 @@ final class DocumentoController extends AbstractController
         #[Autowire('%app.document_upload_public_path%')]
         private readonly string $uploadPublicPath,
         private readonly PdfTextExtractor $pdfTextExtractor,
+        private readonly OpenAiStudyMaterialGenerator $openAiStudyMaterialGenerator,
     ) {
     }
 
@@ -94,6 +98,7 @@ final class DocumentoController extends AbstractController
             'documento' => $documento,
             'pdfAssetPath' => $pdfAssetPath,
             'pdfExists' => $pdfExists,
+            'aiConfigured' => $this->openAiStudyMaterialGenerator->isConfigured(),
         ]);
     }
 
@@ -150,6 +155,71 @@ final class DocumentoController extends AbstractController
         }
 
         return $this->redirectToRoute('app_documento_index');
+    }
+
+    #[Route('/{id}/generar-ia', name: 'app_documento_generate_ai', methods: ['POST'])]
+    public function generateAi(Request $request, Documento $documento, EntityManagerInterface $entityManager): Response
+    {
+        if (!$this->getUser() instanceof Usuario) {
+            throw $this->createAccessDeniedException('Debes iniciar sesión para generar contenido con IA.');
+        }
+
+        if (!$this->isCsrfTokenValid('generate_ai_documento_'.$documento->getId(), (string) $request->request->get('_token'))) {
+            $this->addFlash('error', 'La solicitud para generar material con IA no es válida. Recarga la página e inténtalo de nuevo.');
+
+            return $this->redirectToRoute('app_documento_show', ['id' => $documento->getId()]);
+        }
+
+        $textoExtraido = $documento->getContenidoExtraido()?->getTextoExtraido();
+
+        if ($textoExtraido === null || trim($textoExtraido) === '') {
+            $this->addFlash('warning', 'Este documento no tiene texto extraído suficiente para generar resúmenes o preguntas.');
+
+            return $this->redirectToRoute('app_documento_show', ['id' => $documento->getId()]);
+        }
+
+        try {
+            $material = $this->openAiStudyMaterialGenerator->generateStudyMaterial(
+                $textoExtraido,
+                $documento->getNombreOriginal() ?? 'Documento',
+                $documento->getTema()?->getTitulo(),
+                $documento->getTema()?->getMateria()?->getNombre(),
+            );
+
+            $this->removeExistingAiMaterial($documento, $entityManager);
+
+            $resumen = (new Resumen())
+                ->setDocumento($documento)
+                ->setTitulo($material['summary_title'])
+                ->setContenido($material['summary_content'])
+                ->setTipoResumen('ia')
+                ->setFechaGeneracion(new \DateTimeImmutable());
+            $documento->addResumen($resumen);
+            $entityManager->persist($resumen);
+
+            foreach ($material['questions'] as $generatedQuestion) {
+                $pregunta = (new Pregunta())
+                    ->setDocumento($documento)
+                    ->setEnunciado($generatedQuestion['enunciado'])
+                    ->setTipo('multiple_choice_ai')
+                    ->setOpcionA($generatedQuestion['opcion_a'])
+                    ->setOpcionB($generatedQuestion['opcion_b'])
+                    ->setOpcionC($generatedQuestion['opcion_c'])
+                    ->setOpcionD($generatedQuestion['opcion_d'])
+                    ->setRespuestaCorrecta($generatedQuestion['respuesta_correcta'])
+                    ->setDificultad($generatedQuestion['dificultad']);
+                $documento->addPregunta($pregunta);
+                $entityManager->persist($pregunta);
+            }
+
+            $entityManager->flush();
+
+            $this->addFlash('success', 'La IA ha generado un resumen y 5 preguntas para este documento.');
+        } catch (\RuntimeException $exception) {
+            $this->addFlash('error', $exception->getMessage());
+        }
+
+        return $this->redirectToRoute('app_documento_show', ['id' => $documento->getId()]);
     }
 
     private function storeUploadedPdf(Documento $documento, ?UploadedFile $archivo, SluggerInterface $slugger): void
@@ -217,5 +287,22 @@ final class DocumentoController extends AbstractController
         }
 
         return rtrim($this->uploadDir, '/').'/'.$fileName;
+    }
+
+    private function removeExistingAiMaterial(Documento $documento, EntityManagerInterface $entityManager): void
+    {
+        foreach ($documento->getResumenes()->toArray() as $resumen) {
+            if ($resumen instanceof Resumen && $resumen->getTipoResumen() === 'ia') {
+                $documento->removeResumen($resumen);
+                $entityManager->remove($resumen);
+            }
+        }
+
+        foreach ($documento->getPreguntas()->toArray() as $pregunta) {
+            if ($pregunta instanceof Pregunta && $pregunta->getTipo() === 'multiple_choice_ai') {
+                $documento->removePregunta($pregunta);
+                $entityManager->remove($pregunta);
+            }
+        }
     }
 }

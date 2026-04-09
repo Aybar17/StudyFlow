@@ -143,6 +143,15 @@
                     border-color: rgba(21, 94, 99, 0.25);
                     background: #edf9f8;
                 }
+                .flash-warning {
+                    border-color: rgba(160, 106, 19, 0.25);
+                    background: #fff5df;
+                }
+                .flash-error,
+                .flash-danger {
+                    border-color: rgba(163, 59, 43, 0.25);
+                    background: #fff0ed;
+                }
                 .grid {
                     display: grid;
                     gap: 1rem;
@@ -270,6 +279,20 @@
                 }
                 .details-panel[open] summary {
                     border-bottom: 1px solid var(--line);
+                }
+                .option-list {
+                    display: grid;
+                    gap: 0.55rem;
+                }
+                .option {
+                    padding: 0.75rem 0.85rem;
+                    border: 1px solid var(--line);
+                    border-radius: 12px;
+                    background: rgba(255, 255, 255, 0.9);
+                }
+                .option.correct {
+                    border-color: rgba(21, 94, 99, 0.3);
+                    background: var(--accent-soft);
                 }
                 .inline-form {
                     display: inline;
