@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nuevo Tema{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Nuevo tema</h1>
+                <p>Crea un tema y asócialo a una materia existente.</p>
+            </div>
+        </div>
+
+        {{ include('tema/_form.html.twig', {'button_label': 'Crear tema'}) }}
+    </section>
+{% endblock %}

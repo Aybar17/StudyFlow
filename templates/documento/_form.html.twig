@@ -1,0 +1,25 @@
+{{ form_start(form) }}
+    <div class="card">
+        <h3>Archivo PDF</h3>
+        <p class="meta">
+            {% if form.archivo.vars.required %}
+                Selecciona un PDF para crear el documento.
+            {% else %}
+                Puedes subir un PDF nuevo para reemplazar el archivo actual.
+            {% endif %}
+        </p>
+        {{ form_row(form.archivo) }}
+    </div>
+
+    <div class="card">
+        <h3>Datos del documento</h3>
+        <p class="meta">Completa el estado y el tema. El usuario propietario será tu sesión actual.</p>
+        {{ form_row(form.estadoProcesamiento) }}
+        {{ form_row(form.tema) }}
+    </div>
+
+    <div class="actions">
+        <button>{{ button_label|default('Guardar') }}</button>
+        <a class="btn secondary" href="{{ path('app_documento_index') }}">Volver</a>
+    </div>
+{{ form_end(form) }}

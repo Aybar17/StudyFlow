@@ -2,9 +2,291 @@
 <html>
     <head>
         <meta charset="UTF-8">
-        <title>{% block title %}Welcome!{% endblock %}</title>
+        <title>{% block title %}StudyFlow{% endblock %}</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
         {% block stylesheets %}
+            <style>
+                :root {
+                    color-scheme: light;
+                    --bg: #f6f3ed;
+                    --card: #fffdfa;
+                    --line: #d6cfc2;
+                    --text: #1e1f1d;
+                    --muted: #6a6c67;
+                    --accent: #155e63;
+                    --accent-soft: #d9ecec;
+                    --danger: #a33b2b;
+                    --shadow: 0 18px 48px rgba(39, 44, 41, 0.08);
+                }
+
+                * { box-sizing: border-box; }
+                body {
+                    margin: 0;
+                    font-family: "Georgia", "Times New Roman", serif;
+                    background:
+                        radial-gradient(circle at top right, rgba(21, 94, 99, 0.12), transparent 28%),
+                        linear-gradient(180deg, #fbfaf7 0%, var(--bg) 100%);
+                    color: var(--text);
+                }
+                a { color: var(--accent); text-decoration: none; }
+                a:hover { text-decoration: underline; }
+                .shell {
+                    width: min(1100px, calc(100% - 2rem));
+                    margin: 0 auto;
+                    padding: 2rem 0 4rem;
+                }
+                .topbar {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 1rem;
+                    margin-bottom: 2rem;
+                    padding: 1rem 1.25rem;
+                    background: rgba(255, 253, 250, 0.88);
+                    border: 1px solid var(--line);
+                    border-radius: 18px;
+                    box-shadow: var(--shadow);
+                    backdrop-filter: blur(8px);
+                }
+                .brand {
+                    font-size: 1.4rem;
+                    font-weight: 700;
+                    letter-spacing: 0.03em;
+                }
+                .nav {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 0.75rem;
+                }
+                .topbar-right {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.75rem;
+                    flex-wrap: wrap;
+                    justify-content: flex-end;
+                }
+                .nav a {
+                    padding: 0.55rem 0.85rem;
+                    border-radius: 999px;
+                    border: 1px solid transparent;
+                }
+                .nav a.active,
+                .nav a:hover {
+                    background: var(--accent-soft);
+                    border-color: rgba(21, 94, 99, 0.18);
+                    text-decoration: none;
+                }
+                .page-card {
+                    background: var(--card);
+                    border: 1px solid var(--line);
+                    border-radius: 24px;
+                    padding: 1.5rem;
+                    box-shadow: var(--shadow);
+                }
+                .page-header {
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: space-between;
+                    align-items: start;
+                    gap: 1rem;
+                    margin-bottom: 1.5rem;
+                }
+                .page-header h1 {
+                    margin: 0 0 0.35rem;
+                    font-size: clamp(1.8rem, 3vw, 2.5rem);
+                    overflow-wrap: anywhere;
+                }
+                .page-header p {
+                    margin: 0;
+                    color: var(--muted);
+                }
+                .actions {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 0.75rem;
+                }
+                .btn,
+                button {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.35rem;
+                    padding: 0.75rem 1rem;
+                    border-radius: 12px;
+                    border: 1px solid var(--accent);
+                    background: var(--accent);
+                    color: #fff;
+                    font: inherit;
+                    cursor: pointer;
+                }
+                .btn.secondary {
+                    background: transparent;
+                    color: var(--accent);
+                }
+                .btn.danger,
+                button.danger {
+                    background: var(--danger);
+                    border-color: var(--danger);
+                }
+                .flash-list {
+                    display: grid;
+                    gap: 0.75rem;
+                    margin-bottom: 1rem;
+                }
+                .flash {
+                    padding: 0.9rem 1rem;
+                    border-radius: 14px;
+                    border: 1px solid var(--line);
+                    background: #fff;
+                }
+                .flash-success {
+                    border-color: rgba(21, 94, 99, 0.25);
+                    background: #edf9f8;
+                }
+                .grid {
+                    display: grid;
+                    gap: 1rem;
+                }
+                .cards {
+                    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+                }
+                .card {
+                    border: 1px solid var(--line);
+                    border-radius: 18px;
+                    padding: 1.1rem;
+                    background: #fff;
+                }
+                .card h3 {
+                    margin-top: 0;
+                    margin-bottom: 0.35rem;
+                }
+                .meta {
+                    color: var(--muted);
+                    font-size: 0.95rem;
+                }
+                .user-badge {
+                    padding: 0.55rem 0.85rem;
+                    border-radius: 999px;
+                    background: rgba(21, 94, 99, 0.08);
+                    color: var(--text);
+                    border: 1px solid rgba(21, 94, 99, 0.14);
+                    font-size: 0.95rem;
+                }
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                }
+                th, td {
+                    padding: 0.85rem;
+                    border-bottom: 1px solid var(--line);
+                    vertical-align: top;
+                    text-align: left;
+                }
+                th {
+                    color: var(--muted);
+                    font-weight: 600;
+                }
+                form {
+                    display: grid;
+                    gap: 1rem;
+                }
+                label {
+                    display: block;
+                    margin-bottom: 0.35rem;
+                    font-weight: 600;
+                }
+                input, textarea, select {
+                    width: 100%;
+                    padding: 0.75rem 0.9rem;
+                    border: 1px solid var(--line);
+                    border-radius: 12px;
+                    background: #fff;
+                    font: inherit;
+                    color: var(--text);
+                }
+                [aria-invalid="true"] {
+                    border-color: var(--danger);
+                    box-shadow: 0 0 0 3px rgba(163, 59, 43, 0.12);
+                }
+                textarea {
+                    min-height: 8rem;
+                    resize: vertical;
+                }
+                form ul {
+                    margin: 0.4rem 0 0;
+                    padding-left: 1.25rem;
+                    color: var(--danger);
+                }
+                form li {
+                    margin-bottom: 0.2rem;
+                }
+                .detail-list {
+                    display: grid;
+                    gap: 0.85rem;
+                }
+                .detail-list dt {
+                    font-size: 0.9rem;
+                    color: var(--muted);
+                }
+                .detail-list dd {
+                    margin: 0.2rem 0 0;
+                    font-size: 1.02rem;
+                }
+                .pdf-viewer {
+                    width: 100%;
+                    min-height: 70vh;
+                    border: 1px solid var(--line);
+                    border-radius: 18px;
+                    background: #fff;
+                }
+                .text-preview {
+                    white-space: pre-wrap;
+                    line-height: 1.5;
+                    padding: 1rem;
+                    border: 1px solid var(--line);
+                    border-radius: 14px;
+                    background: rgba(255, 255, 255, 0.9);
+                    max-height: 24rem;
+                    overflow: auto;
+                }
+                .details-panel {
+                    border: 1px solid var(--line);
+                    border-radius: 16px;
+                    background: rgba(255, 255, 255, 0.82);
+                    overflow: hidden;
+                }
+                .details-panel summary {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 1rem;
+                    cursor: pointer;
+                    padding: 1rem 1.1rem;
+                    font-weight: 600;
+                    list-style: none;
+                }
+                .details-panel summary::-webkit-details-marker {
+                    display: none;
+                }
+                .details-panel[open] summary {
+                    border-bottom: 1px solid var(--line);
+                }
+                .inline-form {
+                    display: inline;
+                }
+                .empty {
+                    padding: 1.2rem;
+                    border: 1px dashed var(--line);
+                    border-radius: 16px;
+                    color: var(--muted);
+                    background: rgba(255, 255, 255, 0.6);
+                }
+                @media (max-width: 700px) {
+                    .shell { width: min(100% - 1rem, 1000px); }
+                    .topbar { padding: 1rem; border-radius: 16px; }
+                    .page-card { padding: 1.1rem; border-radius: 18px; }
+                }
+            </style>
         {% endblock %}
 
         {% block javascripts %}
@@ -12,6 +294,34 @@
         {% endblock %}
     </head>
     <body>
-        {% block body %}{% endblock %}
+        {% set currentRoute = app.request.attributes.get('_route') %}
+        <div class="shell">
+            <header class="topbar">
+                <a class="brand" href="{{ path('app_home') }}">StudyFlow</a>
+                <div class="topbar-right">
+                    {% if app.user %}
+                        <nav class="nav">
+                            <a href="{{ path('app_materia_index') }}" class="{{ currentRoute starts with 'app_materia_' ? 'active' : '' }}">Materias</a>
+                            <a href="{{ path('app_tema_index') }}" class="{{ currentRoute starts with 'app_tema_' ? 'active' : '' }}">Temas</a>
+                            <a href="{{ path('app_documento_index') }}" class="{{ currentRoute starts with 'app_documento_' ? 'active' : '' }}">Documentos</a>
+                        </nav>
+                        <span class="user-badge">{{ app.user.userIdentifier }}</span>
+                        <a class="btn secondary" href="{{ path('app_logout') }}">Salir</a>
+                    {% else %}
+                        <a class="btn" href="{{ path('app_login') }}">Entrar</a>
+                    {% endif %}
+                </div>
+            </header>
+
+            <div class="flash-list">
+                {% for label, messages in app.flashes %}
+                    {% for message in messages %}
+                        <div class="flash flash-{{ label }}">{{ message }}</div>
+                    {% endfor %}
+                {% endfor %}
+            </div>
+
+            {% block body %}{% endblock %}
+        </div>
     </body>
 </html>

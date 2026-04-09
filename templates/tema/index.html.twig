@@ -1,0 +1,47 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Temas{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Temas</h1>
+                <p>Organiza el contenido por materia y numero de tema.</p>
+            </div>
+            <div class="actions">
+                <a class="btn" href="{{ path('app_tema_new') }}">Nuevo tema</a>
+            </div>
+        </div>
+
+        {% if temas is empty %}
+            <div class="empty">No hay temas registrados todavía.</div>
+        {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Materia</th>
+                        <th>Numero</th>
+                        <th>Titulo</th>
+                        <th>Documentos</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tema in temas %}
+                        <tr>
+                            <td>{{ tema.materia.nombre }}</td>
+                            <td>{{ tema.numeroTema }}</td>
+                            <td>{{ tema.titulo }}</td>
+                            <td>{{ tema.documentos|length }}</td>
+                            <td class="actions">
+                                <a class="btn secondary" href="{{ path('app_tema_show', {'id': tema.id}) }}">Ver</a>
+                                <a class="btn secondary" href="{{ path('app_tema_edit', {'id': tema.id}) }}">Editar</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </section>
+{% endblock %}

@@ -1,0 +1,4 @@
+<form method="post" action="{{ path('app_documento_delete', {'id': documento.id}) }}" class="inline-form" onsubmit="return confirm('Se eliminará el documento con sus resúmenes, contenido extraído y preguntas. ¿Continuar?');">
+    <input type="hidden" name="_token" value="{{ csrf_token('delete_documento_' ~ documento.id) }}">
+    <button class="danger">Eliminar</button>
+</form>

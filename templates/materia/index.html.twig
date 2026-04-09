@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Materias{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Materias</h1>
+                <p>Gestiona las materias base del sistema y consulta sus temas asociados.</p>
+            </div>
+            <div class="actions">
+                <a class="btn" href="{{ path('app_materia_new') }}">Nueva materia</a>
+            </div>
+        </div>
+
+        {% if materias is empty %}
+            <div class="empty">No hay materias registradas todavía.</div>
+        {% else %}
+            <div class="grid cards">
+                {% for materia in materias %}
+                    <article class="card">
+                        <h3>{{ materia.nombre }}</h3>
+                        <p class="meta">{{ materia.temas|length }} tema(s)</p>
+                        <p>{{ materia.descripcion ?: 'Sin descripcion.' }}</p>
+                        <div class="actions">
+                            <a class="btn secondary" href="{{ path('app_materia_show', {'id': materia.id}) }}">Ver</a>
+                            <a class="btn secondary" href="{{ path('app_materia_edit', {'id': materia.id}) }}">Editar</a>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

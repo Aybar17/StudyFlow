@@ -1,0 +1,11 @@
+{{ form_start(form) }}
+    {{ form_row(form.titulo) }}
+    {{ form_row(form.descripcion) }}
+    {{ form_row(form.numeroTema) }}
+    {{ form_row(form.materia) }}
+
+    <div class="actions">
+        <button>{{ button_label|default('Guardar') }}</button>
+        <a class="btn secondary" href="{{ path('app_tema_index') }}">Volver</a>
+    </div>
+{{ form_end(form) }}

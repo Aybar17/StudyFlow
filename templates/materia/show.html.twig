@@ -1,0 +1,57 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ materia.nombre }}{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>{{ materia.nombre }}</h1>
+                <p>Detalle de la materia y acceso rapido a sus temas.</p>
+            </div>
+            <div class="actions">
+                <a class="btn secondary" href="{{ path('app_materia_edit', {'id': materia.id}) }}">Editar</a>
+                {{ include('materia/_delete_form.html.twig') }}
+            </div>
+        </div>
+
+        <dl class="detail-list">
+            <div>
+                <dt>ID</dt>
+                <dd>{{ materia.id }}</dd>
+            </div>
+            <div>
+                <dt>Descripcion</dt>
+                <dd>{{ materia.descripcion ?: 'Sin descripcion.' }}</dd>
+            </div>
+            <div>
+                <dt>Temas asociados</dt>
+                <dd>{{ materia.temas|length }}</dd>
+            </div>
+        </dl>
+
+        <h2>Temas</h2>
+        {% if materia.temas is empty %}
+            <div class="empty">Esta materia todavia no tiene temas.</div>
+        {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Numero</th>
+                        <th>Titulo</th>
+                        <th>Documentos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tema in materia.temas %}
+                        <tr>
+                            <td>{{ tema.numeroTema }}</td>
+                            <td><a href="{{ path('app_tema_show', {'id': tema.id}) }}">{{ tema.titulo }}</a></td>
+                            <td>{{ tema.documentos|length }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </section>
+{% endblock %}

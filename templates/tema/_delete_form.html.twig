@@ -1,0 +1,4 @@
+<form method="post" action="{{ path('app_tema_delete', {'id': tema.id}) }}" class="inline-form" onsubmit="return confirm('Se eliminará el tema y sus documentos relacionados. ¿Continuar?');">
+    <input type="hidden" name="_token" value="{{ csrf_token('delete_tema_' ~ tema.id) }}">
+    <button class="danger">Eliminar</button>
+</form>

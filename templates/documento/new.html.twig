@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nuevo Documento{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Nuevo documento</h1>
+                <p>Sube un archivo PDF, guárdalo en el sistema y asígnalo a un usuario y un tema.</p>
+            </div>
+        </div>
+
+        {{ include('documento/_form.html.twig', {'button_label': 'Crear documento'}) }}
+    </section>
+{% endblock %}

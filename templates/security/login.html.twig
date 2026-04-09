@@ -1,0 +1,41 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Iniciar Sesión{% endblock %}
+
+{% block body %}
+    <section class="page-card" style="max-width: 520px; margin: 0 auto;">
+        <div class="page-header">
+            <div>
+                <h1>Iniciar sesión</h1>
+                <p>Accede para gestionar materias, temas y documentos.</p>
+            </div>
+        </div>
+
+        {% if error %}
+            <div class="flash">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+        {% endif %}
+
+        <form method="post">
+            <div class="card">
+                <h3>Acceso</h3>
+                <p class="meta">Usa uno de los usuarios de prueba: <strong>ana@example.com</strong> o <strong>carlos@example.com</strong>. Contraseña: <strong>demo1234</strong>.</p>
+
+                <div>
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" value="{{ last_username }}" autocomplete="email" required autofocus>
+                </div>
+
+                <div>
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+            </div>
+
+            <div class="actions">
+                <button type="submit">Entrar</button>
+            </div>
+        </form>
+    </section>
+{% endblock %}

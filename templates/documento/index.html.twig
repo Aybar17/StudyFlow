@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Documentos{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Documentos</h1>
+                <p>Gestiona documentos y sube PDFs para poder abrirlos después desde el navegador.</p>
+            </div>
+            <div class="actions">
+                <a class="btn" href="{{ path('app_documento_new') }}">Subir PDF</a>
+            </div>
+        </div>
+
+        {% if documentos is empty %}
+            <div class="empty">No hay documentos registrados todavía.</div>
+        {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nombre original</th>
+                        <th>Tema</th>
+                        <th>Usuario</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for documento in documentos %}
+                        <tr>
+                            <td>{{ documento.nombreOriginal }}</td>
+                            <td>{{ documento.tema.titulo }}</td>
+                            <td>{{ documento.usuario.nombre }}</td>
+                            <td>{{ documento.estadoProcesamiento }}</td>
+                            <td>{{ documento.fechaSubida|date('d/m/Y H:i') }}</td>
+                            <td class="actions">
+                                <a class="btn secondary" href="{{ path('app_documento_show', {'id': documento.id}) }}">Ver</a>
+                                <a class="btn secondary" href="{{ path('app_documento_edit', {'id': documento.id}) }}">Editar</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </section>
+{% endblock %}

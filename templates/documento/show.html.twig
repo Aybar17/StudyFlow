@@ -1,0 +1,129 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ documento.nombreOriginal }}{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>{{ documento.nombreOriginal }}</h1>
+                <p>{{ documento.tema.materia.nombre }} · {{ documento.tema.titulo }}</p>
+            </div>
+            <div class="actions">
+                <a class="btn secondary" href="{{ path('app_documento_edit', {'id': documento.id}) }}">Editar</a>
+                {{ include('documento/_delete_form.html.twig') }}
+            </div>
+        </div>
+
+        <dl class="detail-list">
+            <div>
+                <dt>Nombre guardado</dt>
+                <dd>{{ documento.nombreGuardado }}</dd>
+            </div>
+            <div>
+                <dt>Ruta</dt>
+                <dd>
+                    {% if pdfAssetPath %}
+                        <a href="{{ asset(pdfAssetPath) }}" target="_blank" rel="noopener noreferrer">{{ asset(pdfAssetPath) }}</a>
+                    {% else %}
+                        Sin archivo asociado.
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt>Usuario</dt>
+                <dd>{{ documento.usuario.nombre }} ({{ documento.usuario.email }})</dd>
+            </div>
+            <div>
+                <dt>Estado</dt>
+                <dd>{{ documento.estadoProcesamiento }}</dd>
+            </div>
+            <div>
+                <dt>Fecha de subida</dt>
+                <dd>{{ documento.fechaSubida|date('d/m/Y H:i') }}</dd>
+            </div>
+            <div>
+                <dt>Resúmenes</dt>
+                <dd>{{ documento.resumenes|length }}</dd>
+            </div>
+            <div>
+                <dt>Preguntas</dt>
+                <dd>{{ documento.preguntas|length }}</dd>
+            </div>
+        </dl>
+
+        <h2>Vista previa del PDF</h2>
+        {% if pdfAssetPath and pdfExists %}
+            <div class="actions" style="margin-bottom: 1rem;">
+                <a class="btn secondary" href="{{ asset(pdfAssetPath) }}" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>
+            </div>
+            <iframe
+                class="pdf-viewer"
+                src="{{ asset(pdfAssetPath) }}#toolbar=1&navpanes=0"
+                title="Vista previa del PDF {{ documento.nombreOriginal }}"
+            ></iframe>
+        {% elseif pdfAssetPath %}
+            <div class="empty">
+                La ruta está guardada en base de datos, pero el archivo no existe ahora mismo en <code>public/uploads</code>.
+            </div>
+        {% else %}
+            <div class="empty">Este documento todavía no tiene un PDF asociado.</div>
+        {% endif %}
+
+        <h2>Texto extraído</h2>
+        {% if documento.contenidoExtraido and documento.contenidoExtraido.textoExtraido %}
+            <details class="details-panel">
+                <summary>
+                    Ver texto extraído
+                    <span class="meta">{{ documento.contenidoExtraido.fechaExtraccion|date('d/m/Y H:i') }}</span>
+                </summary>
+                <div class="text-preview">{{ documento.contenidoExtraido.textoExtraido }}</div>
+            </details>
+        {% elseif documento.contenidoExtraido %}
+            <div class="empty">No se pudo extraer texto o el PDF no contiene texto seleccionable.</div>
+        {% else %}
+            <div class="empty">Todavía no hay contenido extraído para este documento.</div>
+        {% endif %}
+
+        <h2>Resúmenes generados</h2>
+        {% if documento.resumenes is empty %}
+            <div class="empty">No hay resúmenes asociados.</div>
+        {% else %}
+            <div class="grid cards">
+                {% for resumen in documento.resumenes %}
+                    <article class="card">
+                        <h3>{{ resumen.titulo }}</h3>
+                        <p class="meta">{{ resumen.tipoResumen }} · {{ resumen.fechaGeneracion|date('d/m/Y H:i') }}</p>
+                        <p>{{ resumen.contenido }}</p>
+                    </article>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <h2>Preguntas asociadas</h2>
+        {% if documento.preguntas is empty %}
+            <div class="empty">No hay preguntas asociadas.</div>
+        {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Enunciado</th>
+                        <th>Tipo</th>
+                        <th>Dificultad</th>
+                        <th>Respuesta correcta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pregunta in documento.preguntas %}
+                        <tr>
+                            <td>{{ pregunta.enunciado }}</td>
+                            <td>{{ pregunta.tipo }}</td>
+                            <td>{{ pregunta.dificultad }}</td>
+                            <td>{{ pregunta.respuestaCorrecta }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </section>
+{% endblock %}
