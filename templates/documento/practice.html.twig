@@ -1,0 +1,80 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Practicar preguntas · {{ documento.nombreOriginal }}{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Practicar preguntas</h1>
+                <p>{{ documento.nombreOriginal }} · {{ documento.tema.materia.nombre }} · {{ documento.tema.titulo }}</p>
+            </div>
+            <div class="actions">
+                <a class="btn secondary" href="{{ path('app_documento_show', {'id': documento.id}) }}">Volver al documento</a>
+            </div>
+        </div>
+
+        <div class="grid cards" style="margin-bottom: 1.5rem;">
+            <article class="card">
+                <h3>Progreso</h3>
+                <p class="meta">Has respondido {{ practiceStats.answered }} de {{ practiceStats.total }} preguntas.</p>
+            </article>
+            <article class="card">
+                <h3>Puntuación</h3>
+                <p class="meta">Aciertos: {{ practiceStats.correct }} / {{ practiceStats.total }}</p>
+            </article>
+        </div>
+
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ csrf_token('practice_documento_' ~ documento.id) }}">
+
+            <div class="grid">
+                {% for pregunta in documento.preguntas %}
+                    {% set state = questionStates[pregunta.id] ?? null %}
+                    {% set correctLetter = questionAnswerKeys[pregunta.id] ?? null %}
+                    <article class="card quiz-question">
+                        <h3>Pregunta {{ loop.index }}</h3>
+                        <p>{{ pregunta.enunciado }}</p>
+                        <p class="meta">{{ pregunta.tipo }} · Dificultad {{ pregunta.dificultad }}</p>
+
+                        <div class="choice-group">
+                            {% for letter, option in {
+                                'A': pregunta.opcionA,
+                                'B': pregunta.opcionB,
+                                'C': pregunta.opcionC,
+                                'D': pregunta.opcionD
+                            } %}
+                                {% set isSelected = state and state.selected == letter %}
+                                {% set isCorrectOption = state and correctLetter == letter %}
+                                {% set isIncorrectSelection = state and isSelected and state.isCorrect == false %}
+                                <label class="option selectable {{ isCorrectOption ? 'correct' : '' }} {{ isIncorrectSelection ? 'incorrect' : '' }}">
+                                    <input
+                                        type="radio"
+                                        name="respuestas[{{ pregunta.id }}]"
+                                        value="{{ letter }}"
+                                        {{ isSelected ? 'checked' : '' }}
+                                    >
+                                    <span><strong>{{ letter }}.</strong> {{ option }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+
+                        {% if state %}
+                            <div class="result-note {{ state.isCorrect ? 'result-correct' : 'result-incorrect' }}">
+                                <strong>{{ state.isCorrect ? 'Correcta' : 'Incorrecta' }}</strong>
+                                {% if state.answeredAt %}
+                                    <span class="meta"> · {{ state.answeredAt|date('d/m/Y H:i') }}</span>
+                                {% endif %}
+                                <div>{{ state.feedback }}</div>
+                            </div>
+                        {% endif %}
+                    </article>
+                {% endfor %}
+            </div>
+
+            <div class="actions" style="margin-top: 1.5rem;">
+                <button type="submit">Guardar respuestas</button>
+            </div>
+        </form>
+    </section>
+{% endblock %}

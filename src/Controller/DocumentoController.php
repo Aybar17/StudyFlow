@@ -5,12 +5,13 @@ namespace App\Controller;
 use App\Entity\ContenidoExtraido;
 use App\Entity\Documento;
 use App\Entity\Pregunta;
+use App\Entity\RespuestaUsuario;
 use App\Entity\Resumen;
 use App\Entity\Usuario;
 use App\Form\DocumentoType;
 use App\Repository\DocumentoRepository;
-use App\Service\OpenAiStudyMaterialGenerator;
 use App\Service\PdfTextExtractor;
+use App\Service\StudyMaterialGenerator;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -31,7 +32,7 @@ final class DocumentoController extends AbstractController
         #[Autowire('%app.document_upload_public_path%')]
         private readonly string $uploadPublicPath,
         private readonly PdfTextExtractor $pdfTextExtractor,
-        private readonly OpenAiStudyMaterialGenerator $openAiStudyMaterialGenerator,
+        private readonly StudyMaterialGenerator $studyMaterialGenerator,
     ) {
     }
 
@@ -87,6 +88,8 @@ final class DocumentoController extends AbstractController
     #[Route('/{id}', name: 'app_documento_show', methods: ['GET'])]
     public function show(Documento $documento): Response
     {
+        $practiceStats = $this->buildPracticeStats($documento);
+        $questionAnswerKeys = $this->buildQuestionAnswerKeys($documento);
         $pdfAssetPath = $documento->getRutaArchivo() !== null
             ? ltrim($documento->getRutaArchivo(), '/')
             : null;
@@ -98,7 +101,12 @@ final class DocumentoController extends AbstractController
             'documento' => $documento,
             'pdfAssetPath' => $pdfAssetPath,
             'pdfExists' => $pdfExists,
-            'aiConfigured' => $this->openAiStudyMaterialGenerator->isConfigured(),
+            'aiAvailable' => $this->studyMaterialGenerator->isConfigured(),
+            'aiProviderLabel' => $this->studyMaterialGenerator->getProviderLabel(),
+            'aiModelName' => $this->studyMaterialGenerator->getModelName(),
+            'aiUnavailableMessage' => $this->studyMaterialGenerator->getUnavailableMessage(),
+            'practiceStats' => $practiceStats,
+            'questionAnswerKeys' => $questionAnswerKeys,
         ]);
     }
 
@@ -179,7 +187,7 @@ final class DocumentoController extends AbstractController
         }
 
         try {
-            $material = $this->openAiStudyMaterialGenerator->generateStudyMaterial(
+            $material = $this->studyMaterialGenerator->generateStudyMaterial(
                 $textoExtraido,
                 $documento->getNombreOriginal() ?? 'Documento',
                 $documento->getTema()?->getTitulo(),
@@ -214,12 +222,111 @@ final class DocumentoController extends AbstractController
 
             $entityManager->flush();
 
-            $this->addFlash('success', 'La IA ha generado un resumen y 5 preguntas para este documento.');
+            $this->addFlash(
+                'success',
+                sprintf(
+                    'Se ha generado un resumen y 5 preguntas usando %s (%s).',
+                    $this->studyMaterialGenerator->getProviderLabel(),
+                    $this->studyMaterialGenerator->getModelName()
+                )
+            );
         } catch (\RuntimeException $exception) {
             $this->addFlash('error', $exception->getMessage());
         }
 
         return $this->redirectToRoute('app_documento_show', ['id' => $documento->getId()]);
+    }
+
+    #[Route('/{id}/practicar', name: 'app_documento_practice', methods: ['GET', 'POST'])]
+    public function practice(Request $request, Documento $documento, EntityManagerInterface $entityManager): Response
+    {
+        $usuario = $this->getUser();
+
+        if (!$usuario instanceof Usuario) {
+            throw $this->createAccessDeniedException('Debes iniciar sesión para responder preguntas.');
+        }
+
+        if ($documento->getPreguntas()->isEmpty()) {
+            $this->addFlash('warning', 'Este documento todavía no tiene preguntas para practicar.');
+
+            return $this->redirectToRoute('app_documento_show', ['id' => $documento->getId()]);
+        }
+
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('practice_documento_'.$documento->getId(), (string) $request->request->get('_token'))) {
+                $this->addFlash('error', 'La entrega del ejercicio no es válida. Recarga la página e inténtalo de nuevo.');
+
+                return $this->redirectToRoute('app_documento_practice', ['id' => $documento->getId()]);
+            }
+
+            $submittedAnswers = $request->request->all('respuestas');
+            $answeredCount = 0;
+            $correctCount = 0;
+
+            foreach ($documento->getPreguntas() as $pregunta) {
+                $selectedAnswer = strtoupper(trim((string) ($submittedAnswers[$pregunta->getId()] ?? '')));
+                $existingResponse = $this->findUserResponseForQuestion($pregunta, $usuario);
+
+                if (!in_array($selectedAnswer, ['A', 'B', 'C', 'D'], true)) {
+                    if ($existingResponse instanceof RespuestaUsuario) {
+                        $entityManager->remove($existingResponse);
+                    }
+
+                    continue;
+                }
+
+                $correctAnswerLetter = $this->resolveCorrectAnswerLetter($pregunta);
+                $isCorrect = $correctAnswerLetter !== null && $correctAnswerLetter === $selectedAnswer;
+                $feedback = $isCorrect
+                    ? 'Respuesta correcta.'
+                    : sprintf(
+                        'Respuesta incorrecta. La correcta es %s: %s',
+                        $correctAnswerLetter ?? strtoupper((string) $pregunta->getRespuestaCorrecta()),
+                        $correctAnswerLetter !== null
+                            ? $this->resolveOptionText($pregunta, $correctAnswerLetter)
+                            : (string) $pregunta->getRespuestaCorrecta()
+                    );
+                ++$answeredCount;
+
+                if ($isCorrect) {
+                    ++$correctCount;
+                }
+
+                $response = $existingResponse ?? (new RespuestaUsuario())
+                    ->setUsuario($usuario)
+                    ->setPregunta($pregunta);
+
+                $response
+                    ->setRespuestaUsuario($selectedAnswer)
+                    ->setEsCorrecta($isCorrect)
+                    ->setPuntuacion($isCorrect ? 1.0 : 0.0)
+                    ->setFeedback($feedback)
+                    ->setFechaRespuesta(new \DateTimeImmutable());
+
+                if ($existingResponse === null) {
+                    $entityManager->persist($response);
+                }
+            }
+
+            $entityManager->flush();
+            $this->addFlash(
+                'success',
+                sprintf(
+                    'Respuestas guardadas. Has acertado %d de %d preguntas.',
+                    $correctCount,
+                    $answeredCount
+                )
+            );
+
+            return $this->redirectToRoute('app_documento_practice', ['id' => $documento->getId()]);
+        }
+
+        return $this->render('documento/practice.html.twig', [
+            'documento' => $documento,
+            'questionStates' => $this->buildQuestionStates($documento, $usuario),
+            'practiceStats' => $this->buildPracticeStats($documento),
+            'questionAnswerKeys' => $this->buildQuestionAnswerKeys($documento),
+        ]);
     }
 
     private function storeUploadedPdf(Documento $documento, ?UploadedFile $archivo, SluggerInterface $slugger): void
@@ -304,5 +411,124 @@ final class DocumentoController extends AbstractController
                 $entityManager->remove($pregunta);
             }
         }
+    }
+
+    /**
+     * @return array{answered: int, correct: int, total: int}
+     */
+    private function buildPracticeStats(Documento $documento): array
+    {
+        $usuario = $this->getUser();
+        $answered = 0;
+        $correct = 0;
+
+        if (!$usuario instanceof Usuario) {
+            return [
+                'answered' => 0,
+                'correct' => 0,
+                'total' => $documento->getPreguntas()->count(),
+            ];
+        }
+
+        foreach ($documento->getPreguntas() as $pregunta) {
+            $response = $this->findUserResponseForQuestion($pregunta, $usuario);
+
+            if ($response instanceof RespuestaUsuario) {
+                ++$answered;
+
+                if ($response->isEsCorrecta() === true) {
+                    ++$correct;
+                }
+            }
+        }
+
+        return [
+            'answered' => $answered,
+            'correct' => $correct,
+            'total' => $documento->getPreguntas()->count(),
+        ];
+    }
+
+    /**
+     * @return array<int, array{
+     *     selected: string,
+     *     isCorrect: ?bool,
+     *     feedback: ?string,
+     *     answeredAt: ?\DateTimeImmutable
+     * }>
+     */
+    private function buildQuestionStates(Documento $documento, Usuario $usuario): array
+    {
+        $states = [];
+
+        foreach ($documento->getPreguntas() as $pregunta) {
+            $response = $this->findUserResponseForQuestion($pregunta, $usuario);
+
+            if (!$response instanceof RespuestaUsuario) {
+                continue;
+            }
+
+            $states[$pregunta->getId()] = [
+                'selected' => strtoupper((string) $response->getRespuestaUsuario()),
+                'isCorrect' => $response->isEsCorrecta(),
+                'feedback' => $response->getFeedback(),
+                'answeredAt' => $response->getFechaRespuesta(),
+            ];
+        }
+
+        return $states;
+    }
+
+    private function findUserResponseForQuestion(Pregunta $pregunta, Usuario $usuario): ?RespuestaUsuario
+    {
+        foreach ($pregunta->getRespuestasUsuario() as $response) {
+            if ($response->getUsuario()?->getId() === $usuario->getId()) {
+                return $response;
+            }
+        }
+
+        return null;
+    }
+
+    private function resolveOptionText(Pregunta $pregunta, string $letter): string
+    {
+        return match ($letter) {
+            'A' => (string) $pregunta->getOpcionA(),
+            'B' => (string) $pregunta->getOpcionB(),
+            'C' => (string) $pregunta->getOpcionC(),
+            'D' => (string) $pregunta->getOpcionD(),
+            default => '',
+        };
+    }
+
+    /**
+     * @return array<int, string|null>
+     */
+    private function buildQuestionAnswerKeys(Documento $documento): array
+    {
+        $answerKeys = [];
+
+        foreach ($documento->getPreguntas() as $pregunta) {
+            $answerKeys[$pregunta->getId()] = $this->resolveCorrectAnswerLetter($pregunta);
+        }
+
+        return $answerKeys;
+    }
+
+    private function resolveCorrectAnswerLetter(Pregunta $pregunta): ?string
+    {
+        $storedAnswer = strtoupper(trim((string) $pregunta->getRespuestaCorrecta()));
+
+        if (in_array($storedAnswer, ['A', 'B', 'C', 'D'], true)) {
+            return $storedAnswer;
+        }
+
+        foreach (['A', 'B', 'C', 'D'] as $letter) {
+            if (mb_strtolower($this->resolveOptionText($pregunta, $letter)) === mb_strtolower((string) $pregunta->getRespuestaCorrecta())) {
+                return $letter;
+            }
+        }
+
+        return null;
     }
 }

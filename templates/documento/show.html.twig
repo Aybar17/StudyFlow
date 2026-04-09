@@ -86,16 +86,17 @@
         {% endif %}
 
         <h2>Generación con IA</h2>
-        {% if not aiConfigured %}
+        {% if not aiAvailable %}
             <div class="empty">
-                Configura <code>OPENAI_API_KEY</code> en tu entorno para activar la generación de resúmenes y preguntas.
+                {{ aiUnavailableMessage }}
             </div>
         {% elseif documento.contenidoExtraido and documento.contenidoExtraido.textoExtraido %}
             <div class="card">
                 <p class="meta">
                     Esta acción generará un resumen y 5 preguntas tipo test a partir del texto extraído del PDF.
-                    Si ya existía contenido generado por IA, se reemplazará.
+                    Si ya existía contenido generado previamente, se reemplazará.
                 </p>
+                <p class="meta">Proveedor actual: {{ aiProviderLabel }} · Modelo: {{ aiModelName }}</p>
                 {{ include('documento/_generate_ai_form.html.twig') }}
             </div>
         {% else %}
@@ -121,19 +122,24 @@
         {% if documento.preguntas is empty %}
             <div class="empty">No hay preguntas asociadas.</div>
         {% else %}
+            <div class="actions" style="margin-bottom: 1rem;">
+                <a class="btn secondary" href="{{ path('app_documento_practice', {'id': documento.id}) }}">Practicar preguntas</a>
+                <span class="meta">Respondidas: {{ practiceStats.answered }} / {{ practiceStats.total }} · Aciertos: {{ practiceStats.correct }}</span>
+            </div>
             <div class="grid cards">
                 {% for pregunta in documento.preguntas %}
+                    {% set correctLetter = questionAnswerKeys[pregunta.id] ?? null %}
                     <article class="card">
                         <h3>Pregunta {{ loop.index }}</h3>
                         <p>{{ pregunta.enunciado }}</p>
                         <p class="meta">{{ pregunta.tipo }} · Dificultad {{ pregunta.dificultad }}</p>
                         <div class="option-list">
-                            <div class="option {{ pregunta.respuestaCorrecta == 'A' ? 'correct' : '' }}"><strong>A.</strong> {{ pregunta.opcionA }}</div>
-                            <div class="option {{ pregunta.respuestaCorrecta == 'B' ? 'correct' : '' }}"><strong>B.</strong> {{ pregunta.opcionB }}</div>
-                            <div class="option {{ pregunta.respuestaCorrecta == 'C' ? 'correct' : '' }}"><strong>C.</strong> {{ pregunta.opcionC }}</div>
-                            <div class="option {{ pregunta.respuestaCorrecta == 'D' ? 'correct' : '' }}"><strong>D.</strong> {{ pregunta.opcionD }}</div>
+                            <div class="option {{ correctLetter == 'A' ? 'correct' : '' }}"><strong>A.</strong> {{ pregunta.opcionA }}</div>
+                            <div class="option {{ correctLetter == 'B' ? 'correct' : '' }}"><strong>B.</strong> {{ pregunta.opcionB }}</div>
+                            <div class="option {{ correctLetter == 'C' ? 'correct' : '' }}"><strong>C.</strong> {{ pregunta.opcionC }}</div>
+                            <div class="option {{ correctLetter == 'D' ? 'correct' : '' }}"><strong>D.</strong> {{ pregunta.opcionD }}</div>
                         </div>
-                        {% if pregunta.respuestaCorrecta not in ['A', 'B', 'C', 'D'] %}
+                        {% if correctLetter is null %}
                             <p class="meta">Respuesta correcta: {{ pregunta.respuestaCorrecta }}</p>
                         {% endif %}
                     </article>
