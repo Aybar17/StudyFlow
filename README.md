@@ -1,65 +1,77 @@
 # StudyFlow
 
-StudyFlow es una aplicación web para organizar el estudio por **materias**, **temas** y **documentos**. Permite subir apuntes en PDF, extraer el texto automáticamente y generar material de práctica para estudiar de forma más eficiente.
+> Sube tus apuntes. Obtén resúmenes y preguntas de examen. Practica hasta dominar el tema.
 
-## Contexto del proyecto
+StudyFlow convierte documentos PDF en material de estudio activo mediante IA.
+Organiza tu contenido por asignaturas y temas, genera resúmenes automáticos
+y pon a prueba tu conocimiento con preguntas tipo test generadas al instante.
 
-Este repositorio corresponde a un **proyecto de clase**, desarrollado para las **prácticas de empresa en Winecta**. El objetivo principal es aplicar buenas prácticas de desarrollo web en un caso real de apoyo al aprendizaje.
+---
 
-## ¿Qué problema resuelve?
+## Qué hace
 
-En muchos entornos académicos, el material está disperso y cuesta convertir apuntes en recursos útiles para repasar. StudyFlow centraliza ese flujo en una sola herramienta:
+| | |
+|---|---|
+| 📂 **Organiza** | Estructura tus apuntes por asignatura y tema |
+| 🤖 **Genera** | Resúmenes y preguntas tipo test con IA a partir de tus PDFs |
+| 🧠 **Practica** | Responde preguntas y revisa tu progreso por tema |
+| 🔐 **Privado** | Cada usuario accede solo a su propio contenido |
 
-- Organización de contenidos por materia y tema.
-- Gestión de documentos PDF de estudio.
-- Generación de resúmenes y preguntas tipo test para practicar.
-- Seguimiento básico de respuestas y progreso de práctica.
+---
 
-## Funcionalidades principales
+## Demo
 
-- **Gestión de materias y temas**: CRUD completo para estructurar el contenido.
-- **Gestión de documentos**: alta, edición, visualización y eliminación de PDFs.
-- **Extracción de texto en PDFs** para preparar contenido de estudio.
-- **Generación de material con IA** (si está configurada):
-  - Resumen del documento.
-  - Preguntas de opción múltiple.
-- **Modo práctica** para responder preguntas y revisar resultados.
-- **Autenticación de usuario** para proteger el acceso a funcionalidades clave.
+> _(Capturas / GIF próximamente)_
 
-## Stack tecnológico
+---
 
-- **Backend**: PHP 8.4 + Symfony 8.
-- **Base de datos**: Doctrine ORM + Doctrine Migrations.
-- **Frontend**: Twig + Symfony UX/Turbo.
-- **Testing**: PHPUnit.
-- **Contenedores**: configuración Docker Compose incluida.
+## Stack
 
-## Estructura funcional (alto nivel)
+- **Backend**: PHP 8.4 + Symfony 8
+- **Base de datos**: MySQL / PostgreSQL vía Doctrine ORM
+- **Frontend**: Twig + Symfony UX Turbo
+- **IA**: integración con API externa configurable vía `.env`
+- **Infra**: Docker Compose incluido
 
-- `src/Controller`: controladores de materias, temas, documentos, seguridad y home.
-- `src/Entity`: modelo de dominio (`Materia`, `Tema`, `Documento`, `Resumen`, `Pregunta`, etc.).
-- `src/Service`: servicios de extracción de texto y generación de material de estudio.
-- `migrations/`: historial de cambios de esquema de base de datos.
+---
 
-## Puesta en marcha (entorno local)
+## Instalación
 
-> Requisitos recomendados: PHP 8.4, Composer y una base de datos compatible con Doctrine.
+**Requisitos**: PHP 8.4, Composer, MySQL o PostgreSQL
 
-1. Instalar dependencias:
-   ```bash
-   composer install
-   ```
-2. Configurar variables de entorno (`.env.local`) según tu base de datos.
-3. Ejecutar migraciones:
-   ```bash
-   php bin/console doctrine:migrations:migrate
-   ```
-4. Iniciar servidor de desarrollo:
-   ```bash
-   symfony server:start
-   ```
-   o usando Docker Compose si prefieres entorno contenedorizado.
+```bash
+git clone https://github.com/pepeluaybar/StudyFlow.git
+cd StudyFlow
+composer install
+cp .env.example .env.local   # configura tu DB y API key de IA
+php bin/console doctrine:migrations:migrate
+symfony server:start
+```
 
-## Estado y propósito académico
+O con Docker:
 
-Este proyecto se mantiene con un enfoque **didáctico y de aprendizaje práctico**. Aunque puede evolucionar, su finalidad principal es servir como base para practicar arquitectura web, modelado de dominio y flujos de estudio asistidos por IA dentro de un contexto formativo ligado a Winecta.
+```bash
+docker compose up -d
+```
+
+---
+
+## Configuración de IA
+
+Añade tu clave en `.env.local`:
+
+```env
+AI_API_KEY=tu_clave_aqui
+AI_MODEL=gpt-4o-mini   # o el modelo que uses
+```
+
+Sin esta configuración, la app funciona sin generación de material.
+
+---
+
+## Hoja de ruta
+
+- [ ] Exportar resúmenes y preguntas como PDF
+- [ ] Estadísticas de progreso por asignatura
+- [ ] Compartir temario mediante enlace público
+- [ ] Soporte multiusuario / modo equipo
