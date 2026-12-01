@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyFlow · Tus apuntes, convertidos en estudio activo</title>
+  <meta name="description" content="Sube tus apuntes en PDF, genera un resumen y practica con preguntas tipo test. Funciona en tu navegador.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 11h14M9 16h10M9 21h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>StudyFlow</a>
+    <nav>
+      <a data-nav href="#/">Asignaturas</a>
+      <a data-nav href="#/ajustes">Ajustes</a>
+      <a href="https://github.com/Aybar17/StudyFlow" target="_blank" rel="noopener">Código</a>
+    </nav>
+  </header>
+  <main id="app"><p class="meta">Cargando…</p></main>
+  <footer class="foot">Tus apuntes se guardan solo en este navegador. Hecho por <a href="https://github.com/Aybar17">José Luis Aybar</a>.</footer>
+  <dialog id="modal"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>StudyFlow necesita JavaScript para funcionar.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

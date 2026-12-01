@@ -1,0 +1,38 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Inicio · StudyFlow{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Tu estudio</h1>
+                <p>Resumen de lo que tienes organizado.</p>
+            </div>
+            <div class="actions">
+                <a class="btn" href="{{ path('app_documento_new') }}">Subir apuntes</a>
+                <a class="btn secondary" href="{{ path('app_materia_new') }}">Nueva asignatura</a>
+            </div>
+        </div>
+
+        <div class="cards">
+            <article class="card"><h3>{{ totalMaterias }}</h3><p class="meta">Asignaturas</p></article>
+            <article class="card"><h3>{{ totalTemas }}</h3><p class="meta">Temas</p></article>
+            <article class="card"><h3>{{ totalDocumentos }}</h3><p class="meta">Documentos</p></article>
+        </div>
+
+        <h2>Últimas asignaturas</h2>
+        {% if ultimasMaterias is empty %}
+            <div class="empty">Todavía no tienes asignaturas. <a href="{{ path('app_materia_new') }}">Crea la primera</a>.</div>
+        {% else %}
+            <div class="cards">
+                {% for materia in ultimasMaterias %}
+                    <article class="card">
+                        <h3><a href="{{ path('app_materia_show', {'id': materia.id}) }}">{{ materia.nombre }}</a></h3>
+                        <p class="meta">{{ materia.temas|length }} temas</p>
+                    </article>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

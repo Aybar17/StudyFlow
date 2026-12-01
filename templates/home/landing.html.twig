@@ -1,0 +1,32 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}StudyFlow{% endblock %}
+
+{% block body %}
+    <section class="page-card">
+        <div class="page-header">
+            <div>
+                <h1>Tus apuntes, convertidos en material de estudio</h1>
+                <p>Organiza tus PDF por asignatura y tema, genera resúmenes y preguntas tipo test y practica hasta dominar cada tema.</p>
+            </div>
+            <div class="actions">
+                <a class="btn" href="{{ path('app_login') }}">Entrar</a>
+            </div>
+        </div>
+
+        <div class="cards">
+            <article class="card">
+                <h3>Organiza</h3>
+                <p class="meta">Asignaturas, temas y documentos en un solo sitio.</p>
+            </article>
+            <article class="card">
+                <h3>Genera</h3>
+                <p class="meta">Resúmenes y preguntas a partir de tus PDF, con Ollama en local u OpenAI.</p>
+            </article>
+            <article class="card">
+                <h3>Practica</h3>
+                <p class="meta">Responde las preguntas y revisa qué fallas.</p>
+            </article>
+        </div>
+    </section>
+{% endblock %}
