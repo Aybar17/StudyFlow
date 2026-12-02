@@ -1,49 +1,55 @@
 # StudyFlow
 
-**Sube tus apuntes, saca un resumen y ponte a prueba con un test.**
+**Repaso para exámenes a partir de tus PDF.** Sube los apuntes de cada tema y StudyFlow prepara el repaso que encaja con la asignatura: test y preguntas cortas en teoría, código que se ejecuta y se corrige en programación, y ejercicios con resultado o foto en matemáticas.
 
-StudyFlow organiza tus apuntes por asignatura y tema, extrae las ideas principales y genera preguntas tipo test para practicar hasta dominar cada tema.
+**[Abrir StudyFlow](https://aybar17.github.io/StudyFlow/)** · funciona en el navegador, sin cuenta ni instalación
 
-**[Probar StudyFlow en el navegador](https://aybar17.github.io/StudyFlow/)** · no necesita cuenta ni instalación
-
-![StudyFlow: tema con resumen, conceptos clave y práctica](docs/captura-tema.png)
+![Ejercicio de Python corregido con pruebas automáticas](docs/captura-codigo.png)
 
 ## Qué hace
 
 | | |
 |---|---|
-| **Organiza** | Asignaturas, temas y documentos en un solo sitio. |
-| **Lee tus PDF** | Extrae el texto de los PDF en tu propio navegador. También puedes pegar texto. |
-| **Resume** | Elige las frases que concentran los conceptos clave del tema y las deja en su orden. |
-| **Pregunta** | Genera preguntas tipo test ocultando un concepto clave de tus apuntes, con opciones que concuerdan en género y número. |
-| **Practica** | Corrige al momento, enseña la frase de tus apuntes donde está la respuesta y te deja repetir solo los fallos. |
-| **Guarda tu progreso** | Historial de resultados por tema. Todo se guarda en tu navegador y puedes descargar una copia. |
+| **Gestiona tus PDF** | Guarda los PDF por asignatura y tema, los abre dentro de la app y busca en todos tus apuntes a la vez. |
+| **Elige cómo preguntarte** | Detecta si la asignatura es de teoría, programación (Python o R) o matemáticas. Con IA hace un análisis más fino y te dice qué mezcla de actividades conviene. Puedes darle tus propias preferencias. |
+| **Apuntes prácticos** | Índice navegable, secciones, ejemplos, tablas, fórmulas (KaTeX), diagramas (Mermaid), errores frecuentes y una lista de repaso de última hora. |
+| **Flashcards** | Se generan al momento y aparecen mientras la IA prepara el resto, para que no pierdas el tiempo esperando. |
+| **Código que se ejecuta** | Python (Pyodide) y R (webR) corren en el navegador. Las pruebas comprueban valores, no textos exactos: vale cualquier solución correcta. Pistas graduales y comentario de la IA. |
+| **Ejercicios de matemáticas** | Escribe el resultado y se compara por equivalencia (1/2 = 0,5, 2(x+1) = 2x+2, matrices, varias soluciones). Con IA puedes subir una foto de tu resolución. |
+| **Corrección abierta** | Las respuestas cortas se corrigen por ideas, no por palabras exactas. Sin IA, la corrección es aproximada y tú decides si la sabías. |
+| **Repaso de última hora** | Mezcla actividades de todos los temas de una asignatura empezando por las que fallaste. |
 
-![Pregunta de práctica con la corrección](docs/captura-pregunta.png)
+![Ejercicio de matemáticas con resultado equivalente](docs/captura-ejercicio.png)
+
+## IA: tu propia clave, gratis
+
+StudyFlow no tiene servidor. Para la IA, cada persona usa la suya:
+
+- **Gemini (recomendado).** Crea una clave gratuita en [Google AI Studio](https://aistudio.google.com/apikey) y pégala en **Ajustes**. No hace falta tarjeta. La clave se guarda solo en tu navegador y no se incluye en las copias que descargas. En el plan gratuito, Google puede usar lo que envías para mejorar sus productos: no subas documentos con datos personales.
+- **Ollama.** Modelo en tu ordenador, totalmente privado. Arráncalo con `OLLAMA_ORIGINS=https://aybar17.github.io ollama serve`.
+- **Sin IA.** Resumen, conceptos clave, flashcards, test, preguntas cortas y un banco de ejercicios de Python, R y matemáticas incluidos.
+
+![Asignatura con el tipo detectado y tus preferencias](docs/captura-asignatura.png)
 
 ## Privacidad
 
-Tus apuntes no salen de tu dispositivo: la web no tiene servidor y guarda los datos en IndexedDB, dentro de tu navegador.
+Asignaturas, PDF y resultados se guardan en IndexedDB, dentro de tu navegador. Lo único que sale es lo que envías a tu propio proveedor de IA.
 
-## IA local opcional
-
-Sin configurar nada, el resumen y las preguntas se generan con un algoritmo propio que funciona en el navegador. Si tienes [Ollama](https://ollama.com) instalado, puedes usar un modelo local desde **Ajustes** para obtener un material más elaborado. Para que la web pueda hablar con Ollama, arráncalo permitiendo su origen:
-
-```bash
-OLLAMA_ORIGINS=https://aybar17.github.io ollama serve
-```
-
-## Estructura del repositorio
+## Estructura
 
 ```
-web/        Versión web (HTML, CSS y JavaScript sin dependencias de compilación)
-  js/core.js     Frases, conceptos clave, resumen y preguntas
-  js/app.js      Interfaz
-  tests/         Pruebas de la lógica (node --test)
-src/, templates/ Versión servidor con Symfony (en desarrollo)
+web/                 Aplicación (HTML, CSS y JavaScript, sin compilación)
+  js/core.js         Frases, conceptos clave, resumen, flashcards y preguntas sin IA
+  js/ai.js           Proveedores de IA (Gemini y Ollama)
+  js/tasks.js        Análisis de la asignatura, apuntes, actividades y corrección
+  js/runners/        Ejecución y corrección de Python y R
+  js/mathcheck.js    Comparación de resultados matemáticos
+  js/bank.js         Ejercicios incluidos
+  tests/             Pruebas (node --test)
+src/, templates/     Primera versión con Symfony (en desarrollo)
 ```
 
-### Probar la web en local
+### Probar en local
 
 ```bash
 cd web
@@ -68,6 +74,6 @@ symfony server:start
 
 Stack: PHP 8.4, Symfony 8, Doctrine ORM, Twig y Symfony UX Turbo.
 
-## Licencias
+## Licencias de terceros
 
-La lectura de PDF usa [pdf.js](https://github.com/mozilla/pdf.js) (Apache 2.0), incluido en `web/vendor/pdfjs`.
+Incluidas en `web/vendor`: [pdf.js](https://github.com/mozilla/pdf.js) (Apache 2.0), [Pyodide](https://pyodide.org) (MPL 2.0), [marked](https://marked.js.org) (MIT), [DOMPurify](https://github.com/cure53/DOMPurify) (Apache 2.0 / MPL 2.0), [KaTeX](https://katex.org) (MIT) y [math.js](https://mathjs.org) (Apache 2.0). Se cargan desde su CDN oficial cuando hacen falta: [webR](https://docs.r-wasm.org/webr/latest/) y [Mermaid](https://mermaid.js.org) (MIT).

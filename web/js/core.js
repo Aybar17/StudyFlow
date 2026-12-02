@@ -181,3 +181,85 @@ export function scoreLabel(correct, total) {
   if (!total) return '—';
   return `${correct}/${total} (${Math.round((correct / total) * 100)} %)`;
 }
+
+// ---------- Tipo de asignatura ----------
+// Pista rápida sin IA. La IA, si está configurada, hace un análisis más fino.
+export function detectSubjectType(text) {
+  const t = String(text || '');
+  const lines = t.split('\n');
+  const py = (t.match(/\b(def |print\(|input\(|elif |range\(|import |\.append\(|for \w+ in )/g) || []).length;
+  const r = (t.match(/(<-|library\(|ggplot\(|data\.frame|c\(|summary\(|%>%|\|>)/g) || []).length;
+  const mathSymbols = (t.match(/[=∫∑√≤≥≠∞∂λπ^]|\b(lim|det|sen|cos|log|ln)\b|\b\d+\s*[x×]\s*\d+\b/g) || []).length;
+  const mathWords = (t.match(/\b(matriz|matrices|derivada|integral|l[ií]mite|vector|ecuaci[oó]n|determinante|autovalor|teorema|demostraci[oó]n|funci[oó]n)\w*/gi) || []).length;
+  const words = Math.max(1, t.split(/\s+/).length);
+  const codeLines = lines.filter(l => /^\s{2,}\S/.test(l) && /[()=:]/.test(l)).length;
+  const scores = {
+    'programacion-python': (py * 3 + codeLines) / words * 100,
+    'programacion-r': (r * 3) / words * 100,
+    matematicas: (mathSymbols + mathWords * 2) / words * 100,
+  };
+  const [best, value] = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
+  return value >= 1.2 ? best : 'teoria';
+}
+
+export const SUBJECT_TYPES = {
+  'programacion-python': { nombre: 'Programación en Python', mezcla: { codigo: 60, test: 25, corta: 15 } },
+  'programacion-r': { nombre: 'Programación en R', mezcla: { codigo: 55, test: 30, corta: 15 } },
+  matematicas: { nombre: 'Matemáticas', mezcla: { ejercicio: 65, test: 20, corta: 15 } },
+  teoria: { nombre: 'Teoría', mezcla: { test: 55, corta: 45 } },
+};
+
+// ---------- Flashcards inmediatas ----------
+export function quickFlashcards(text, limit = 12) {
+  const sentences = splitSentences(text);
+  const terms = keyTerms(text, limit * 2);
+  const cards = [];
+  const used = new Set();
+  for (const { term } of terms) {
+    const re = new RegExp(`(^|[^\\p{L}])${escapeRegExp(term)}(?=$|[^\\p{L}])`, 'iu');
+    const defVerb = new RegExp(`${escapeRegExp(fold(term))}\\s+(es|son|mide|miden|toma|toman|sirve|permite|consiste|representa|indica|muestra|describe|resume|se define|aparece|ocurre)\\b`);
+    const candidates = sentences
+      .map((s, i) => ({ s, i, pos: fold(s).indexOf(fold(term)) }))
+      .filter(c => !used.has(c.i) && re.test(c.s))
+      .map(c => ({ ...c, score: (defVerb.test(fold(c.s)) ? 100 : 0) - c.pos }))
+      .sort((a, b) => b.score - a.score);
+    const def = candidates[0]?.s;
+    if (!def) continue;
+    used.add(sentences.indexOf(def));
+    cards.push({ frente: term.charAt(0).toUpperCase() + term.slice(1), dorso: def });
+    if (cards.length >= limit) break;
+  }
+  return cards;
+}
+
+// ---------- Preguntas cortas sin IA ----------
+export function localShortQuestions(text, { count = 4 } = {}) {
+  return quickFlashcards(text, count * 2).slice(0, count).map((c, i) => ({
+    id: `corta-${i}-${c.frente}`,
+    tipo: 'corta',
+    enunciado: `Explica con tus palabras: ${c.frente.toLowerCase()}.`,
+    respuestaModelo: c.dorso,
+    ideasClave: keyTerms(c.dorso, 5).map(t => t.term).filter(t => !fold(c.frente).split(' ').some(p => fold(t).includes(p))).slice(0, 4),
+  }));
+}
+
+// Corrección aproximada sin IA: cuenta cuántas ideas clave aparecen, con tolerancia a plurales y tildes.
+export function gradeShortLocal(answer, question) {
+  const a = fold(answer || '');
+  const ideas = question.ideasClave?.length ? question.ideasClave : keyTerms(question.respuestaModelo, 4).map(t => t.term);
+  const stem = w => fold(w).replace(/(es|s)$/, '').slice(0, 7);
+  const hits = ideas.filter(idea => idea.split(' ').every(w => a.includes(stem(w))));
+  const ratio = ideas.length ? hits.length / ideas.length : 0;
+  const words = (answer || '').trim().split(/\s+/).filter(Boolean).length;
+  let nota = Math.round(ratio * 10);
+  if (words < 4) nota = Math.min(nota, 3);
+  return {
+    nota,
+    correcta: nota >= 5,
+    comentario: hits.length
+      ? `Mencionas ${hits.join(', ')}.${ideas.length > hits.length ? ` Te falta hablar de ${ideas.filter(i => !hits.includes(i)).join(', ')}.` : ''}`
+      : 'No aparecen las ideas principales. Compara tu respuesta con la de los apuntes.',
+    ideasPresentes: hits,
+    autoevaluable: true,
+  };
+}

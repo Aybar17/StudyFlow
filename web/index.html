@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StudyFlow · Tus apuntes, convertidos en estudio activo</title>
-  <meta name="description" content="Sube tus apuntes en PDF, genera un resumen y practica con preguntas tipo test. Funciona en tu navegador.">
+  <title>StudyFlow · Repaso para exámenes a partir de tus PDF</title>
+  <meta name="description" content="Sube tus PDF y repasa: apuntes con índice, flashcards, test, preguntas cortas, código que se ejecuta y ejercicios de matemáticas corregidos. Funciona en tu navegador.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,8 +19,9 @@
     </nav>
   </header>
   <main id="app"><p class="meta">Cargando…</p></main>
-  <footer class="foot">Tus apuntes se guardan solo en este navegador. Hecho por <a href="https://github.com/Aybar17">José Luis Aybar</a>.</footer>
+  <footer class="foot">Tus apuntes se guardan solo en este navegador. La IA, si la activas, usa tu propia clave. Hecho por <a href="https://github.com/Aybar17">José Luis Aybar</a>.</footer>
   <dialog id="modal"></dialog>
+  <dialog id="loader" class="loader-dlg"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript>StudyFlow necesita JavaScript para funcionar.</noscript>
   <script type="module" src="js/app.js"></script>

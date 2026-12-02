@@ -1,6 +1,7 @@
 // Apuntes de ejemplo escritos para la demo de StudyFlow.
-export const DEMO = {
+export const DEMO_TEORIA = {
   nombre: 'Análisis de datos',
+  tipo: 'teoria',
   temas: [
     {
       nombre: 'Tema 1 · Análisis exploratorio',
@@ -40,3 +41,51 @@ Un gráfico engañoso puede llevar a conclusiones falsas. Los ejes truncados, la
     },
   ],
 };
+
+export const DEMO_PROGRAMACION = {
+  nombre: 'Introducción a la Programación',
+  tipo: 'programacion-python',
+  temas: [{
+    nombre: 'Tema 4 · Listas, bucles y diccionarios',
+    documento: 'apuntes-tema-4.txt',
+    texto: `Una lista es una secuencia ordenada de elementos que puede cambiar. Se crea con corchetes, por ejemplo lista = [3, 7, 1], y se accede a cada elemento por su índice, que empieza en cero.
+
+El método append añade un elemento al final de la lista. Es la forma habitual de construir una lista dentro de un bucle: se crea una lista vacía y se van añadiendo los valores con lista.append(valor).
+
+El bucle for recorre los elementos de una secuencia uno a uno. La función range genera una secuencia de números enteros y se usa para repetir un bloque un número fijo de veces, por ejemplo for i in range(n).
+
+Un acumulador es una variable que guarda un resultado parcial dentro de un bucle. Debe inicializarse antes del bucle, normalmente con cero para sumas o con una lista vacía para recoger valores.
+
+La función input lee una línea escrita por teclado y la devuelve siempre como texto. Para trabajar con números hay que convertir el resultado con int o float.
+
+Un diccionario guarda parejas de clave y valor. Se accede a un valor por su clave, por ejemplo edades["Ana"], y se comprueba si una clave existe con el operador in.
+
+Una función agrupa un bloque de código con un nombre y unos parámetros. La instrucción return devuelve un resultado a quien llamó a la función y termina su ejecución.
+
+Un error frecuente es inicializar el acumulador dentro del bucle, porque entonces se reinicia en cada vuelta. Otro error típico es confundir el índice de un elemento con su valor al recorrer una lista.`,
+  }],
+};
+
+export const DEMO_ALGEBRA = {
+  nombre: 'Álgebra Lineal',
+  tipo: 'matematicas',
+  temas: [{
+    nombre: 'Tema 2 · Matrices y determinantes',
+    documento: 'apuntes-tema-2-algebra.txt',
+    texto: `Una matriz es una tabla rectangular de números organizada en filas y columnas. Una matriz de orden m por n tiene m filas y n columnas.
+
+El producto de dos matrices solo está definido cuando el número de columnas de la primera coincide con el número de filas de la segunda. Cada elemento del producto se obtiene multiplicando una fila de la primera matriz por una columna de la segunda.
+
+El producto de matrices no es conmutativo: en general, A por B no es igual a B por A. Sí es asociativo y distributivo respecto a la suma.
+
+El determinante es un número asociado a una matriz cuadrada. Para una matriz de orden dos, el determinante es el producto de la diagonal principal menos el producto de la otra diagonal.
+
+Una matriz cuadrada es invertible si y solo si su determinante es distinto de cero. La matriz inversa de A es la matriz que, multiplicada por A, da la matriz identidad.
+
+El rango de una matriz es el número máximo de filas o columnas linealmente independientes. El teorema de Rouché-Frobenius relaciona el rango de la matriz de coeficientes y el de la matriz ampliada para saber si un sistema tiene solución.`,
+  }],
+};
+
+export const DEMOS = [DEMO_TEORIA, DEMO_PROGRAMACION, DEMO_ALGEBRA];
+// Compatibilidad con las pruebas anteriores
+export const DEMO = DEMO_TEORIA;
