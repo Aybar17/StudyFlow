@@ -64,7 +64,7 @@ Convierte los apuntes en un resumen PRÁCTICO para repasar antes del examen, en 
 1. Empieza con "## Índice" y una lista numerada de las secciones.
 2. Secciones con "##" y subsecciones con "###". Conceptos clave en **negrita**.
 3. Cada concepto importante con un ejemplo corto.
-4. Cuando ayude a entender un proceso, una clasificación o una relación, añade un diagrama Mermaid (\`\`\`mermaid, tipo flowchart TD o mindmap), con etiquetas cortas y sin caracteres especiales.
+4. Cuando ayude a entender un proceso, una clasificación o una relación, añade un diagrama Mermaid (\`\`\`mermaid, tipo flowchart TD). Escribe SIEMPRE las etiquetas entre comillas dobles, por ejemplo A[\"Matriz cuadrada\"] --> B{\"¿det = 0?\"}; dentro de las etiquetas no uses | ni comillas dobles. Máximo 10 nodos.
 5. Termina con "## Errores frecuentes" y "## Repaso de última hora" (lista de comprobación con - [ ]).
 ${extra}
 

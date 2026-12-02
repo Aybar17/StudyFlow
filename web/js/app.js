@@ -464,6 +464,7 @@ async function render() {
     else html = viewMateria(m);
   } else html = viewHome();
   app.innerHTML = html;
+  document.querySelectorAll('body > [id^="dmmd-"], body > svg[id^="mmd-"], body > [id^="mermaid-"]').forEach(el => el.remove());
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#/${parts[0] === 'ajustes' ? 'ajustes' : ''}`));
   if (notes) {
     const { html: notesHtml, headings } = renderMarkdown(notes);

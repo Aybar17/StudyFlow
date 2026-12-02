@@ -54,6 +54,50 @@ export function renderInline(md) {
   return html.replace(/^<p>([\s\S]*)<\/p>\s*$/, '$1');
 }
 
+// Mermaid deja elementos sueltos en <body> cuando falla; se borran.
+export function cleanupMermaid(id) {
+  document.querySelectorAll(`#${id}, #d${id}, body > [id^="dmmd-"], body > svg[id^="mmd-"], body > [id^="mermaid-"]`).forEach(el => el.remove());
+}
+
+// Arreglos habituales en diagramas escritos por la IA: etiquetas con caracteres especiales sin comillas.
+// Recorre cada línea, encuentra nodos como A[...], B(...), C{...} (con paréntesis anidados) y pone la etiqueta entre comillas.
+export function repairMermaid(src) {
+  const OPEN = { '[': ']', '(': ')', '{': '}' };
+  const clean = label => `"${label.trim().replace(/^"+|"+$/g, '').replace(/"/g, "'").replace(/\|/g, '/').replace(/[<>]/g, ' ')}"`;
+  const fixLine = line => {
+    if (/^\s*(flowchart|graph|%%|classDef|class |style |linkStyle|subgraph|end\b|direction)/.test(line)) return line;
+    let out = '';
+    let i = 0;
+    while (i < line.length) {
+      const m = /^[A-Za-z_][\w-]*/.exec(line.slice(i));
+      const prevOk = i === 0 || /[\s;&>-]/.test(line[i - 1]);
+      if (m && prevOk && OPEN[line[i + m[0].length]]) {
+        const id = m[0];
+        const j = i + id.length;
+        const open = line[j];
+        const close = OPEN[open];
+        let depth = 0;
+        let k = j;
+        for (; k < line.length; k++) {
+          if (line[k] === open) depth++;
+          else if (line[k] === close) { depth--; if (depth === 0) break; }
+        }
+        if (k >= line.length) { out += line.slice(i); break; }
+        const n = line[j + 1] === open && line[k - 1] === close ? 2 : 1;   // formas dobles: (( )) o {{ }}
+        const label = line.slice(j + n, k - n + 1);
+        out += `${id}${open.repeat(n)}${clean(label)}${close.repeat(n)}`;
+        const end = k;
+        i = end + 1;
+        continue;
+      }
+      out += line[i];
+      i++;
+    }
+    return out.replace(/\|([^|\n]*)\|/g, (_, l) => `|${l.replace(/"/g, "'")}|`);
+  };
+  return String(src).split('\n').map(fixLine).join('\n');
+}
+
 // Tras insertar el HTML: diagramas Mermaid, casillas de repaso clicables y enlaces internos del índice.
 export async function enhance(root) {
   root.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.disabled = false; });
@@ -69,20 +113,26 @@ export async function enhance(root) {
   try {
     if (!mermaidPromise) {
       mermaidPromise = import(MERMAID_URL).then(m => {
-        m.default.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', fontFamily: 'inherit' });
+        m.default.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', fontFamily: 'inherit', suppressErrorRendering: true });
         return m.default;
       });
     }
     const mermaid = await mermaidPromise;
     for (const [i, code] of blocks.entries()) {
-      const source = code.textContent;
+      const original = code.textContent;
       const holder = document.createElement('figure');
       holder.className = 'diagram';
+      const id = `mmd-${Date.now()}-${i}`;
       try {
-        const { svg } = await mermaid.render(`mmd-${Date.now()}-${i}`, source);
+        let source = original;
+        if (!(await mermaid.parse(source, { suppressErrors: true }))) source = repairMermaid(original);
+        if (!(await mermaid.parse(source, { suppressErrors: true }))) throw new Error('diagrama no válido');
+        const { svg } = await mermaid.render(id, source);
         holder.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, ADD_TAGS: ['foreignObject'], HTML_INTEGRATION_POINTS: { foreignobject: true } });
       } catch {
-        holder.innerHTML = `<pre><code>${source.replace(/</g, '&lt;')}</code></pre><figcaption>No se pudo dibujar este diagrama.</figcaption>`;
+        holder.innerHTML = `<pre><code>${original.replace(/</g, '&lt;')}</code></pre><figcaption>La IA escribió este diagrama con un error y no se puede dibujar.</figcaption>`;
+      } finally {
+        cleanupMermaid(id);
       }
       code.parentElement.replaceWith(holder);
     }

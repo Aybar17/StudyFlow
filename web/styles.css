@@ -93,7 +93,9 @@ main { padding: 2.4rem 0 3rem; min-height: 70vh; }
 .blank { display: inline-block; min-width: 5ch; border-bottom: 2px solid var(--ink); color: transparent; }
 .options { display: grid; gap: .6rem; margin-bottom: 1.2rem; }
 .option { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; padding: .85rem 1rem; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font: inherit; cursor: pointer; transition: border-color .12s ease; color: var(--ink); }
-.option span { font-family: var(--mono); font-size: .8rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; flex: none; }
+.option > span:first-child { font-family: var(--mono); font-size: .8rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; flex: none; }
+.option > .md { flex: 1; min-width: 0; line-height: 1.45; }
+.option code, .question code, .feedback code, .review code { font-size: .88em; }
 .option:hover:not(:disabled) { border-color: var(--ink); }
 .option:disabled { cursor: default; }
 .option.correct { border-color: var(--ok); background: #eaf4ee; }
