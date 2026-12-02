@@ -479,6 +479,11 @@ async function render() {
   if (parts[0] !== 'practica') window.scrollTo({ top: 0 });
 }
 window.addEventListener('hashchange', render);
+// Navega sin pintar dos veces: si el hash no cambia, se pinta a mano; si cambia, lo hace hashchange.
+function go(hash) {
+  if (location.hash === hash) render();
+  else location.hash = hash;
+}
 
 function setupEditor() {
   const ta = app.querySelector('[data-code]');
@@ -590,8 +595,7 @@ async function prepare(m, t, { onlyActivities = false } = {}) {
     }
     t.actividades = localActivities(m, t);
     await persist();
-    location.hash = `#/m/${m.id}/t/${t.id}/${onlyActivities ? 'practica' : 'apuntes'}`;
-    render();
+    go(`#/m/${m.id}/t/${t.id}/${onlyActivities ? 'practica' : 'apuntes'}`);
     return;
   }
   const avisos = [];
@@ -629,8 +633,7 @@ async function prepare(m, t, { onlyActivities = false } = {}) {
     await persist();
   });
   if (avisos.length) toast(`${avisos[0]} Mientras tanto tienes la versión del navegador.`, 9000);
-  location.hash = `#/m/${m.id}/t/${t.id}/${onlyActivities ? 'practica' : 'apuntes'}`;
-  render();
+  go(`#/m/${m.id}/t/${t.id}/${onlyActivities ? 'practica' : 'apuntes'}`);
 }
 
 function startSession({ m, t = null, items, titulo }) {
@@ -639,8 +642,7 @@ function startSession({ m, t = null, items, titulo }) {
     items: [...items].sort(() => Math.random() - 0.5),
     index: 0, results: [], drafts: {}, hints: {},
   };
-  location.hash = '#/practica';
-  render();
+  go('#/practica');
 }
 
 async function finishSession() {

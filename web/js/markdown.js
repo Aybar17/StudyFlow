@@ -5,6 +5,8 @@ import katex from '../vendor/katex/katex.mjs';
 
 const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
 let mermaidPromise = null;
+let diagramCounter = 0;
+let mermaidQueue = Promise.resolve();   // Mermaid no admite dibujos simultáneos
 
 const slug = s => String(s).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
 
@@ -56,7 +58,7 @@ export function renderInline(md) {
 
 // Mermaid deja elementos sueltos en <body> cuando falla; se borran.
 export function cleanupMermaid(id) {
-  document.querySelectorAll(`#${id}, #d${id}, body > [id^="dmmd-"], body > svg[id^="mmd-"], body > [id^="mermaid-"]`).forEach(el => el.remove());
+  document.querySelectorAll(`body > #${id}, body > #d${id}, body > [id^="dmmd-"], body > svg[id^="mmd-"], body > [id^="mermaid-"]`).forEach(el => el.remove());
 }
 
 // Arreglos habituales en diagramas escritos por la IA: etiquetas con caracteres especiales sin comillas.
@@ -119,15 +121,18 @@ export async function enhance(root) {
     }
     const mermaid = await mermaidPromise;
     for (const [i, code] of blocks.entries()) {
+      if (!root.isConnected) return;          // la pantalla ya cambió
       const original = code.textContent;
       const holder = document.createElement('figure');
       holder.className = 'diagram';
-      const id = `mmd-${Date.now()}-${i}`;
+      const id = `mmd-${++diagramCounter}-${i}`;
       try {
-        let source = original;
-        if (!(await mermaid.parse(source, { suppressErrors: true }))) source = repairMermaid(original);
-        if (!(await mermaid.parse(source, { suppressErrors: true }))) throw new Error('diagrama no válido');
-        const { svg } = await mermaid.render(id, source);
+        const svg = await (mermaidQueue = mermaidQueue.catch(() => {}).then(async () => {
+          let source = original;
+          if (!(await mermaid.parse(source, { suppressErrors: true }))) source = repairMermaid(original);
+          if (!(await mermaid.parse(source, { suppressErrors: true }))) throw new Error('diagrama no válido');
+          return (await mermaid.render(id, source)).svg;
+        }));
         holder.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, ADD_TAGS: ['foreignObject'], HTML_INTEGRATION_POINTS: { foreignobject: true } });
       } catch {
         holder.innerHTML = `<pre><code>${original.replace(/</g, '&lt;')}</code></pre><figcaption>La IA escribió este diagrama con un error y no se puede dibujar.</figcaption>`;
