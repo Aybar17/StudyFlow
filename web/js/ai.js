@@ -2,8 +2,16 @@
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 
 export class AIError extends Error {
-  constructor(message, code) { super(message); this.code = code; }
+  constructor(message, code, status) { super(message); this.code = code; this.status = status; }
 }
+
+// Quien muestra la carga puede escuchar los reintentos para avisar al usuario.
+let statusListener = () => {};
+export function onAIStatus(fn) { statusListener = fn || (() => {}); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TRANSIENT = new Set([500, 502, 503, 504]);
+const saturatedUntil = new Map();     // modelo -> momento hasta el que se evita
+export let lastModelUsed = '';
 
 export function providerReady(ajustes) {
   if (ajustes.proveedor === 'gemini') return Boolean(ajustes.geminiClave && ajustes.geminiModelo);
@@ -11,8 +19,8 @@ export function providerReady(ajustes) {
   return false;
 }
 
-export function providerLabel(ajustes) {
-  if (ajustes.proveedor === 'gemini') return `Gemini · ${ajustes.geminiModelo || 'sin modelo'}`;
+export function providerLabel(ajustes, { used = false } = {}) {
+  if (ajustes.proveedor === 'gemini') return `Gemini · ${(used && lastModelUsed) || ajustes.geminiModelo || 'sin modelo'}`;
   if (ajustes.proveedor === 'ollama') return `Ollama · ${ajustes.ollamaModelo || 'sin modelo'}`;
   return 'Sin IA (generador del navegador)';
 }
@@ -35,13 +43,49 @@ export async function listGeminiModels(key) {
 export function pickDefaultModel(names) {
   const version = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
   const ranked = [...names].sort((a, b) => {
-    const score = n => version(n) * 10 + (/flash/.test(n) ? 5 : 0) - (/lite/.test(n) ? 3 : 0) - (/(preview|exp)/.test(n) ? 1 : 0) + (/pro/.test(n) ? -2 : 0);
+    const score = n => version(n) * 10 + (/flash/.test(n) ? 5 : 0) - (/lite/.test(n) ? 3 : 0) - (/(preview|exp|latest)/.test(n) ? 25 : 0) + (/pro/.test(n) ? -2 : 0) - (/-\d{2,}$/.test(n) ? 1 : 0);
     return score(b) - score(a);
   });
   return ranked[0] || '';
 }
 
-async function geminiGenerate(ajustes, { system, parts, json = true, temperature = 0.4 }) {
+// Orden de modelos a probar: el elegido y, si está saturado, otros Flash disponibles.
+export function fallbackModels(ajustes) {
+  const all = (ajustes.geminiModelos || []).filter(n => /flash/.test(n) && n !== ajustes.geminiModelo);
+  const ranked = [...all].sort((a, b) => (pickDefaultModel([a, b]) === a ? -1 : 1));
+  return [ajustes.geminiModelo, ...ranked].filter(Boolean).slice(0, 4);
+}
+
+async function geminiGenerate(ajustes, request) {
+  const now = Date.now();
+  const all = fallbackModels(ajustes);
+  const models = [...all.filter(m => !(saturatedUntil.get(m) > now)), ...all.filter(m => saturatedUntil.get(m) > now)];
+  let lastError = null;
+  for (const [mi, model] of models.entries()) {
+    if (mi > 0) statusListener(`Gemini está saturado; pruebo con ${model}…`);
+    const attempts = saturatedUntil.get(model) > now ? 1 : 3;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const text = await geminiOnce({ ...ajustes, geminiModelo: model }, request);
+        saturatedUntil.delete(model);
+        lastModelUsed = model;
+        return text;
+      } catch (e) {
+        lastError = e;
+        if (TRANSIENT.has(e.status)) saturatedUntil.set(model, Date.now() + 3 * 60000);
+        if (e.status === 429 && attempt === 0) { statusListener('Límite por minuto de Gemini; espero 20 s…'); await sleep(20000); continue; }
+        if (!TRANSIENT.has(e.status)) break;
+        if (attempt < attempts - 1) { statusListener(`Gemini está saturado (error ${e.status}); reintento ${attempt + 2}/3…`); await sleep([3000, 8000][attempt]); }
+      }
+    }
+    if (lastError && !TRANSIENT.has(lastError.status) && lastError.status !== 429) throw lastError;
+  }
+  throw lastError?.status && TRANSIENT.has(lastError.status)
+    ? new AIError('Gemini está saturado ahora mismo (error 503); vuelve a intentarlo en unos minutos.', 'saturado', lastError.status)
+    : lastError;
+}
+
+async function geminiOnce(ajustes, { system, parts, json = true, temperature = 0.4 }) {
   const body = {
     contents: [{ role: 'user', parts }],
     generationConfig: { temperature, ...(json ? { responseMimeType: 'application/json' } : {}) },
@@ -52,15 +96,18 @@ async function geminiGenerate(ajustes, { system, parts, json = true, temperature
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ajustes.geminiClave },
     body: JSON.stringify(body),
   });
-  if (res.status === 429) throw new AIError('Has llegado al límite gratuito de Gemini. Espera un minuto y vuelve a intentarlo.', 'limite');
+  if (res.status === 429) throw new AIError('Has llegado al límite gratuito de Gemini. Espera un minuto y vuelve a intentarlo.', 'limite', 429);
   if (res.status === 400 || res.status === 403) {
     const err = await res.json().catch(() => ({}));
-    throw new AIError(`Gemini rechazó la petición: ${err.error?.message || res.status}`, 'clave');
+    throw new AIError(`Gemini rechazó la petición: ${err.error?.message || res.status}`, 'clave', res.status);
   }
-  if (!res.ok) throw new AIError(`Gemini respondió ${res.status}.`, 'http');
+  if (res.status === 404) throw new AIError(`El modelo ${ajustes.geminiModelo} ya no está disponible. Pulsa «Conectar y probar» en Ajustes.`, 'modelo', 404);
+  if (!res.ok) throw new AIError(`Gemini respondió ${res.status}.`, 'http', res.status);
   const data = await res.json();
-  const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+  const finish = data.candidates?.[0]?.finishReason;
+  const text = data.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('') || '';
   if (!text) throw new AIError('Gemini no devolvió contenido (puede que lo haya bloqueado por seguridad).', 'vacio');
+  if (finish === 'MAX_TOKENS' && json) throw new AIError('La respuesta de Gemini se cortó por larga. Vuelve a intentarlo o divide el PDF.', 'largo');
   return text;
 }
 

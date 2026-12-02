@@ -1,7 +1,7 @@
 import { keyTerms, summarize, makeQuestions, normalizeText, scoreLabel, detectSubjectType, SUBJECT_TYPES, quickFlashcards, localShortQuestions, gradeShortLocal, splitSentences } from './core.js';
 import { loadState, saveState, saveFile, getFile, deleteFile, validateImport, exportable, emptyState, uid } from './storage.js';
 import { DEMOS } from './demo.js';
-import { providerReady, providerLabel, canReadImages, listGeminiModels, pickDefaultModel, listOllamaModels, blobToBase64, AIError } from './ai.js';
+import { providerReady, providerLabel, canReadImages, listGeminiModels, pickDefaultModel, listOllamaModels, blobToBase64, AIError, onAIStatus } from './ai.js';
 import { analyzeSubject, buildNotes, buildActivities, gradeShort, reviewCode, gradePhoto } from './tasks.js';
 import { bankFor } from './bank.js';
 import { localNotes } from './notes.js';
@@ -51,9 +51,12 @@ function loaderCards(t) {
 async function withLoader(label, t, task) {
   busy = { label, cards: loaderCards(t), index: 0, flipped: false };
   renderLoader();
+  const step = msg => { if (busy) { busy.label = msg; renderLoader(); } };
+  onAIStatus(step);
   try {
-    return await task(msg => { if (busy) { busy.label = msg; renderLoader(); } });
+    return await task(step);
   } finally {
+    onAIStatus(null);
     busy = null;
     document.getElementById('loader').close();
   }
@@ -590,30 +593,43 @@ async function prepare(m, t, { onlyActivities = false } = {}) {
     render();
     return;
   }
-  try {
-    await withLoader('Leyendo tus apuntes…', t, async step => {
-      const material = await materialFor(t, m);
-      const ctx = { tema: t.nombre, materia: m.nombre, tipo: materiaTipo(m), instrucciones: m.instrucciones, material };
-      if (!onlyActivities) {
-        step('Preparando apuntes con índice y ejemplos…');
+  const avisos = [];
+  await withLoader('Leyendo tus apuntes…', t, async step => {
+    if (state.ajustes.proveedor === 'gemini' && !state.ajustes.geminiModelos?.length) {
+      try { state.ajustes.geminiModelos = await listGeminiModels(state.ajustes.geminiClave); await persist(); } catch { /* se sigue con el modelo elegido */ }
+    }
+    const material = await materialFor(t, m);
+    const ctx = { tema: t.nombre, materia: m.nombre, tipo: materiaTipo(m), instrucciones: m.instrucciones, material };
+    if (!onlyActivities) {
+      step('Preparando apuntes con índice y ejemplos…');
+      try {
         const notes = await buildNotes(state.ajustes, ctx);
-        t.apuntes = { markdown: notes.markdown, origen: 'ia', proveedor: providerLabel(state.ajustes), fecha: new Date().toISOString() };
+        t.apuntes = { markdown: notes.markdown, origen: 'ia', proveedor: providerLabel(state.ajustes, { used: true }), fecha: new Date().toISOString() };
         if (notes.flashcards.length) { t.flashcards = notes.flashcards; if (busy) { busy.cards = notes.flashcards; busy.index = 0; } }
-        await persist();
+      } catch (e) {
+        console.error(e);
+        avisos.push(`Apuntes: ${aiErrorMessage(e)}`);
+        const notes = localNotes(t.nombre, temaText(t));
+        if (!t.apuntes || t.apuntes.origen !== 'ia') t.apuntes = { markdown: notes.markdown, origen: 'local', fecha: new Date().toISOString() };
+        if (!t.flashcards?.length) t.flashcards = notes.flashcards;
       }
-      step(`Creando actividades de ${typeName(materiaTipo(m)).toLowerCase()}…`);
-      const acts = await buildActivities(state.ajustes, { ...ctx, mezcla: mezclaDe(m), cantidad: 10, fallos: t.fallos });
-      if (!acts.length) throw new Error('La IA no devolvió actividades válidas. Vuelve a intentarlo.');
-      t.actividades = onlyActivities ? [...acts, ...t.actividades].slice(0, 40) : acts;
       await persist();
-    });
-    location.hash = `#/m/${m.id}/t/${t.id}/${onlyActivities ? 'practica' : 'apuntes'}`;
-    render();
-  } catch (e) {
-    console.error(e);
-    toast(aiErrorMessage(e), 6000);
-    render();
-  }
+    }
+    step(`Creando actividades de ${typeName(materiaTipo(m)).toLowerCase()}…`);
+    try {
+      const acts = await buildActivities(state.ajustes, { ...ctx, mezcla: mezclaDe(m), cantidad: 10, fallos: t.fallos });
+      if (!acts.length) throw new Error('La IA no devolvió actividades válidas.');
+      t.actividades = onlyActivities ? [...acts, ...t.actividades].slice(0, 40) : acts;
+    } catch (e) {
+      console.error(e);
+      avisos.push(`Actividades: ${aiErrorMessage(e)}`);
+      if (!t.actividades.length || !onlyActivities) t.actividades = localActivities(m, t);
+    }
+    await persist();
+  });
+  if (avisos.length) toast(`${avisos[0]} Mientras tanto tienes la versión del navegador.`, 9000);
+  location.hash = `#/m/${m.id}/t/${t.id}/${onlyActivities ? 'practica' : 'apuntes'}`;
+  render();
 }
 
 function startSession({ m, t = null, items, titulo }) {
@@ -843,7 +859,7 @@ document.addEventListener('click', async e => {
           if (!models.length) return toast('La clave funciona, pero no hay modelos disponibles.');
           const chosen = state.ajustes.geminiModelo && models.includes(state.ajustes.geminiModelo) ? state.ajustes.geminiModelo : pickDefaultModel(models);
           form.geminiModelo.innerHTML = models.map(n => `<option ${n === chosen ? 'selected' : ''}>${esc(n)}</option>`).join('');
-          state.ajustes = { ...state.ajustes, proveedor, geminiClave: key, geminiModelo: chosen };
+          state.ajustes = { ...state.ajustes, proveedor, geminiClave: key, geminiModelo: chosen, geminiModelos: models };
         } else if (proveedor === 'ollama') {
           const models = await listOllamaModels(form.ollamaUrl.value);
           document.getElementById('ollama-models').innerHTML = models.map(x => `<option value="${esc(x)}">`).join('');
