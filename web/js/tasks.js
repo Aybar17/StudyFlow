@@ -64,7 +64,7 @@ Convierte los apuntes en un resumen PRÁCTICO para repasar antes del examen, en 
 1. Empieza con "## Índice" y una lista numerada de las secciones.
 2. Secciones con "##" y subsecciones con "###". Conceptos clave en **negrita**.
 3. Cada concepto importante con un ejemplo corto.
-4. Cuando ayude a entender un proceso, una clasificación o una relación, añade un diagrama Mermaid (\`\`\`mermaid, tipo flowchart TD). Escribe SIEMPRE las etiquetas entre comillas dobles, por ejemplo A[\"Matriz cuadrada\"] --> B{\"¿det = 0?\"}; dentro de las etiquetas no uses | ni comillas dobles. Máximo 10 nodos.
+4. Cuando ayude a entender un proceso, una clasificación o una relación, añade un diagrama Mermaid (\`\`\`mermaid, tipo flowchart TD). Escribe SIEMPRE las etiquetas entre comillas dobles, por ejemplo A["Matriz cuadrada"] --> B{"¿det = 0?"}; dentro de las etiquetas no uses | ni comillas dobles. Máximo 10 nodos.
 5. Termina con "## Errores frecuentes" y "## Repaso de última hora" (lista de comprobación con - [ ]).
 ${extra}
 
@@ -121,19 +121,27 @@ Devuelve: {"actividades": [ ... ]}`;
   return sanitizeActivities(r.actividades, lenguaje);
 }
 
-export function sanitizeActivities(list, lenguajePorDefecto = 'python') {
+const SAFE_ID = /^[\w-]{1,100}$/;
+const ORIGENES = new Set(['ia', 'local', 'banco']);
+
+// Valida actividades que vienen de fuera (la IA o una copia importada) y descarta las mal formadas.
+// Con keepIds se conservan los identificadores válidos y los metadatos (origen, fuente, nivel) de una copia.
+export function sanitizeActivities(list, lenguajePorDefecto = 'python', { keepIds = false } = {}) {
   const out = [];
+  const stamp = Date.now().toString(36);
   for (const [i, a] of (Array.isArray(list) ? list : []).entries()) {
-    const id = `ia-${Date.now().toString(36)}-${i}`;
+    const id = keepIds && typeof a?.id === 'string' && SAFE_ID.test(a.id) ? a.id : `ia-${stamp}-${i}`;
+    let item = null;
     if (a?.tipo === 'test') {
       const opciones = strList(a.opciones);
       const correcta = Number(a.correcta);
       if (str(a.enunciado) && opciones.length === 4 && new Set(opciones).size === 4 && Number.isInteger(correcta) && correcta >= 0 && correcta < 4) {
-        out.push({ id, tipo: 'test', enunciado: str(a.enunciado), opciones, correcta, explicacion: str(a.explicacion) });
+        item = { id, tipo: 'test', enunciado: str(a.enunciado), opciones, correcta, explicacion: str(a.explicacion) };
+        if (keepIds && str(a.fuente)) item.fuente = str(a.fuente);
       }
     } else if (a?.tipo === 'corta') {
       if (str(a.enunciado) && str(a.respuestaModelo)) {
-        out.push({ id, tipo: 'corta', enunciado: str(a.enunciado), respuestaModelo: str(a.respuestaModelo), ideasClave: strList(a.ideasClave).slice(0, 6), explicacion: str(a.explicacion) });
+        item = { id, tipo: 'corta', enunciado: str(a.enunciado), respuestaModelo: str(a.respuestaModelo), ideasClave: strList(a.ideasClave).slice(0, 6), explicacion: str(a.explicacion) };
       }
     } else if (a?.tipo === 'codigo') {
       const pruebas = (Array.isArray(a.pruebas) ? a.pruebas : []).map(p => ({
@@ -144,13 +152,17 @@ export function sanitizeActivities(list, lenguajePorDefecto = 'python') {
       })).filter(p => p.salidaContiene.length || p.comprobacion);
       if (str(a.enunciado) && pruebas.length) {
         const lenguaje = /^r$/i.test(str(a.lenguaje)) ? 'r' : (/python/i.test(str(a.lenguaje)) ? 'python' : lenguajePorDefecto);
-        out.push({ id, tipo: 'codigo', lenguaje, enunciado: str(a.enunciado), plantilla: str(a.plantilla), solucion: str(a.solucion), pruebas, pistas: strList(a.pistas) });
+        item = { id, tipo: 'codigo', lenguaje, enunciado: str(a.enunciado), plantilla: str(a.plantilla), solucion: str(a.solucion), pruebas, pistas: strList(a.pistas) };
       }
     } else if (a?.tipo === 'ejercicio') {
       if (str(a.enunciado) && str(a.resultado)) {
-        out.push({ id, tipo: 'ejercicio', enunciado: str(a.enunciado), resultado: str(a.resultado), variables: strList(a.variables), solucion: str(a.solucion), pistas: strList(a.pistas) });
+        item = { id, tipo: 'ejercicio', enunciado: str(a.enunciado), resultado: str(a.resultado), variables: strList(a.variables), solucion: str(a.solucion), pistas: strList(a.pistas) };
       }
     }
+    if (!item) continue;
+    if (keepIds && ORIGENES.has(a.origen)) item.origen = a.origen;
+    if (keepIds && Number.isInteger(a.nivel) && a.nivel >= 1 && a.nivel <= 5) item.nivel = a.nivel;
+    out.push(item);
   }
   return out;
 }

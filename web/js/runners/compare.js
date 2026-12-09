@@ -1,9 +1,21 @@
 // Comparación flexible de la salida de un programa: busca cada valor esperado sin exigir el texto exacto del mensaje.
 const fold = s => String(s).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ').trim();
-const NUM = /-?\d+(?:[.,]\d+)?(?:e-?\d+)?/gi;
+const NUM_COMMA_DECIMAL = /-?\d+(?:[.,]\d+)?(?:e-?\d+)?/gi;   // 2,5 es un número
+const NUM_DOT_DECIMAL = /-?\d+(?:\.\d+)?(?:e-?\d+)?/gi;          // en listas, la coma separa: [1,2,3]
 
-function numbersIn(text) {
-  return (String(text).match(NUM) || []).map(n => Number(n.replace(',', '.')));
+// Hay que decidir si «1,2» es un decimal o dos elementos: dentro de corchetes, paréntesis o con varias
+// comas, se trata como lista.
+const looksLikeList = text => /[[\]();]/.test(text) || (String(text).match(/,/g) || []).length > 1;
+
+function numbersIn(text, { list = looksLikeList(text) } = {}) {
+  return (String(text).match(list ? NUM_DOT_DECIMAL : NUM_COMMA_DECIMAL) || []).map(n => Number(n.replace(',', '.')));
+}
+
+function containsSequence(haystack, needle) {
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    if (needle.every((n, j) => Math.abs(haystack[i + j] - n) < 1e-6)) return true;
+  }
+  return false;
 }
 
 export function outputContains(stdout, expected) {
@@ -14,15 +26,13 @@ export function outputContains(stdout, expected) {
   // valores numéricos: 3 == 3.0, 2,5 == 2.5, redondeos pequeños
   if (/^-?\d+(?:[.,]\d+)?$/.test(e)) {
     const target = Number(e.replace(',', '.'));
-    return numbersIn(stdout).some(n => Math.abs(n - target) <= Math.max(1e-6, Math.abs(target) * 1e-3));
+    const near = n => Math.abs(n - target) <= Math.max(1e-6, Math.abs(target) * 1e-3);
+    return numbersIn(stdout, { list: false }).some(near) || numbersIn(stdout, { list: true }).some(near);
   }
-  // listas/vectores: [1, 2, 3] == [1,2,3] == 1 2 3
+  // listas/vectores: [1, 2, 3] == [1,2,3] == c(1, 2, 3) == 1 2 3
   const expNums = numbersIn(e);
   if (expNums.length > 1 && /^[\s\d.,;\-[\]()c]+$/.test(e)) {
-    const outNums = numbersIn(stdout);
-    for (let i = 0; i + expNums.length <= outNums.length; i++) {
-      if (expNums.every((n, j) => Math.abs(outNums[i + j] - n) < 1e-6)) return true;
-    }
+    if (containsSequence(numbersIn(stdout, { list: true }), expNums) || containsSequence(numbersIn(stdout, { list: false }), expNums)) return true;
   }
   // True/TRUE, verdadero
   if (['true', 'false'].includes(e)) return out.includes(e) || out.includes(e === 'true' ? 'verdadero' : 'falso');

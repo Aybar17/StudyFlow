@@ -86,8 +86,9 @@ export function checkMath(expectedRaw, givenRaw) {
   const given = normalizeMath(givenRaw);
   if (!given) return { ok: false, motivo: 'Escribe un resultado.' };
   try {
-    const expSet = splitSet(expected);
-    const givSet = splitSet(given);
+    // Cada solución se normaliza por separado: «x = -2 o x = 2» -> ["-2", "2"].
+    const expSet = splitSet(expected).map(normalizeMath);
+    const givSet = splitSet(given).map(normalizeMath);
     if (expSet.length > 1 || givSet.length > 1) {
       if (expSet.length !== givSet.length) return { ok: false, motivo: `Se esperaban ${expSet.length} soluciones y has dado ${givSet.length}.` };
       const remaining = [...givSet];

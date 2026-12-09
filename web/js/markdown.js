@@ -23,13 +23,14 @@ function protectMath(md) {
   const store = [];
   const keep = html => `ⓜ${store.push(html) - 1}ⓜ`;
   const codeBlocks = [];
-  let text = md.replace(/```[\s\S]*?```|`[^`\n]+`/g, m => `\u0000C${codeBlocks.push(m) - 1}\u0000`);
+  // Marcador de uso privado (U+E000): no aparece en apuntes reales y no es un carácter de control.
+  let text = md.replace(/```[\s\S]*?```|`[^`\n]+`/g, m => `C${codeBlocks.push(m) - 1}`);
   text = text
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => keep(renderMath(tex.trim(), true)))
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => keep(renderMath(tex.trim(), true)))
     .replace(/\\\((.+?)\\\)/g, (_, tex) => keep(renderMath(tex.trim(), false)))
     .replace(/(^|[^\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\w)/g, (_, pre, tex) => pre + keep(renderMath(tex, false)));
-  text = text.replace(/\u0000C(\d+)\u0000/g, (_, i) => codeBlocks[i]);
+  text = text.replace(/C(\d+)/g, (_, i) => codeBlocks[i]);
   return { text, store };
 }
 
@@ -57,6 +58,10 @@ export function renderInline(md) {
 }
 
 // Mermaid deja elementos sueltos en <body> cuando falla; se borran.
+export function removeMermaidLeftovers() {
+  document.querySelectorAll('body > [id^="dmmd-"], body > svg[id^="mmd-"], body > [id^="mermaid-"]').forEach(el => el.remove());
+}
+
 export function cleanupMermaid(id) {
   document.querySelectorAll(`body > #${id}, body > #d${id}, body > [id^="dmmd-"], body > svg[id^="mmd-"], body > [id^="mermaid-"]`).forEach(el => el.remove());
 }
@@ -65,7 +70,9 @@ export function cleanupMermaid(id) {
 // Recorre cada línea, encuentra nodos como A[...], B(...), C{...} (con paréntesis anidados) y pone la etiqueta entre comillas.
 export function repairMermaid(src) {
   const OPEN = { '[': ']', '(': ')', '{': '}' };
-  const clean = label => `"${label.trim().replace(/^"+|"+$/g, '').replace(/"/g, "'").replace(/\|/g, '/').replace(/[<>]/g, ' ')}"`;
+  // Solo se quitan las comillas que envuelven toda la etiqueta; las internas pasan a simples.
+  const unwrap = s => (/^".*"$/s.test(s) && s.length >= 2 ? s.slice(1, -1) : s);
+  const clean = label => `"${unwrap(label.trim()).replace(/"/g, "'").replace(/\|/g, '/').replace(/[<>]/g, ' ')}"`;
   const fixLine = line => {
     if (/^\s*(flowchart|graph|%%|classDef|class |style |linkStyle|subgraph|end\b|direction)/.test(line)) return line;
     let out = '';

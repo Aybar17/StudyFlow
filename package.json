@@ -1,0 +1,26 @@
+{
+  "name": "studyflow-web",
+  "private": true,
+  "version": "2.0.0",
+  "description": "StudyFlow: repaso para exámenes a partir de tus PDF, en el navegador.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "serve": "python -m http.server 8000 --directory web",
+    "lint": "eslint web/js web/tests",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "check": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@vitest/coverage-v8": "^3.2.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0",
+    "jsdom": "^27.0.0",
+    "vitest": "^3.2.0"
+  }
+}

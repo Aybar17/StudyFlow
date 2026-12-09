@@ -1,12 +1,17 @@
 // Guarda el estado y los PDF originales en IndexedDB, dentro del navegador. Nada sale del dispositivo
-// salvo lo que el usuario envíe a su propio proveedor de IA.
+// salvo lo que el usuario envíe a su propio proveedor de IA. Si IndexedDB no está disponible (modo
+// privado de algunos navegadores), se trabaja en memoria y se avisa a quien llama.
+import { emptyState, normalizeState } from './schema.js';
+
+export { emptyState, migrate, validateImport, exportable, uid } from './schema.js';
+
 const DB_NAME = 'studyflow';
 const DB_VERSION = 2;
 const STATE = 'estado';
 const FILES = 'archivos';
 const KEY = 'principal';
 
-let memoryFallback = null;
+let memoryState = null;
 const memoryFiles = new Map();
 let dbPromise = null;
 
@@ -22,115 +27,68 @@ function openDb() {
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+  }).catch(err => {
+    dbPromise = null;
+    throw err;
   });
   return dbPromise;
 }
 
-export function emptyState() {
-  return {
-    version: 2,
-    materias: [],
-    ajustes: {
-      proveedor: 'local',            // 'local' | 'gemini' | 'ollama'
-      geminiClave: '',
-      geminiModelo: '',
-      ollamaUrl: 'http://localhost:11434',
-      ollamaModelo: '',
-    },
-  };
-}
-
-// Convierte datos de la versión 1 (solo test) al formato actual.
-export function migrate(data) {
-  const base = emptyState();
-  const state = { ...base, ...data, ajustes: { ...base.ajustes, ...(data?.ajustes || {}) } };
-  if (data?.ajustes?.ollamaModelo && !data?.ajustes?.proveedor) state.ajustes.proveedor = 'ollama';
-  for (const m of state.materias || []) {
-    m.tipo ??= null;                 // se decide al analizar la asignatura
-    m.analisis ??= null;
-    m.instrucciones ??= '';
-    for (const t of m.temas || []) {
-      t.documentos ??= [];
-      t.intentos ??= [];
-      t.apuntes ??= null;
-      t.flashcards ??= [];
-      t.actividades ??= (t.preguntas || []).map(q => ({ tipo: 'test', ...q }));
-      delete t.preguntas;
-      t.fallos ??= [];
-    }
-  }
-  state.version = 2;
-  return state;
-}
-
-function tx(store, mode, fn) {
+function request(store, mode, fn) {
   return openDb().then(db => new Promise((resolve, reject) => {
     const t = db.transaction(store, mode);
-    const result = fn(t.objectStore(store));
-    t.oncomplete = () => resolve(result?.result ?? result);
+    const req = fn(t.objectStore(store));
+    t.oncomplete = () => resolve(req.result);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('Transacción cancelada'));
   }));
 }
 
 export async function loadState() {
   try {
-    const value = await openDb().then(db => new Promise((resolve, reject) => {
-      const req = db.transaction(STATE).objectStore(STATE).get(KEY);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    }));
-    return value ? migrate(value) : emptyState();
+    const value = await request(STATE, 'readonly', s => s.get(KEY));
+    return value ? normalizeState(value) : emptyState();
   } catch {
-    return memoryFallback || emptyState();
+    return memoryState || emptyState();
   }
 }
 
+// Devuelve false si no se pudo guardar de forma permanente.
 export async function saveState(state) {
   try {
-    await tx(STATE, 'readwrite', s => s.put(state, KEY));
+    await request(STATE, 'readwrite', s => s.put(state, KEY));
     return true;
   } catch {
-    memoryFallback = state;
+    memoryState = state;
     return false;
   }
 }
 
 export async function saveFile(id, blob) {
-  try { await tx(FILES, 'readwrite', s => s.put(blob, id)); }
-  catch { memoryFiles.set(id, blob); }
+  try {
+    await request(FILES, 'readwrite', s => s.put(blob, id));
+  } catch {
+    memoryFiles.set(id, blob);
+  }
 }
 
 export async function getFile(id) {
   try {
-    return await openDb().then(db => new Promise((resolve, reject) => {
-      const req = db.transaction(FILES).objectStore(FILES).get(id);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    }));
+    return (await request(FILES, 'readonly', s => s.get(id))) || memoryFiles.get(id) || null;
   } catch {
     return memoryFiles.get(id) || null;
   }
 }
 
 export async function deleteFile(id) {
-  try { await tx(FILES, 'readwrite', s => s.delete(id)); }
-  catch { memoryFiles.delete(id); }
-}
-
-export function validateImport(data) {
-  if (!data || typeof data !== 'object' || !Array.isArray(data.materias)) {
-    throw new Error('El archivo no es una copia de StudyFlow.');
+  memoryFiles.delete(id);
+  try {
+    await request(FILES, 'readwrite', s => s.delete(id));
+  } catch {
+    // En memoria ya se ha borrado.
   }
-  for (const m of data.materias) {
-    if (typeof m.nombre !== 'string' || !Array.isArray(m.temas)) throw new Error('Hay una asignatura con un formato incorrecto.');
-  }
-  const state = migrate(data);
-  state.ajustes = emptyState().ajustes;   // nunca se importan claves de otra persona
-  return state;
 }
 
-export function exportable(state) {
-  return { ...state, ajustes: { ...state.ajustes, geminiClave: '' } };
+export async function deleteFiles(ids) {
+  for (const id of ids) await deleteFile(id);
 }
-
-export const uid = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
